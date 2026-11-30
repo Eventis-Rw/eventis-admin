@@ -226,7 +226,9 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
 }
 
 export function StatusBadge({ status }: { status: AdminUser["status"] }) {
-  return status === "ACTIVE" ? <Badge tone="success" dot>Active</Badge> : <Badge tone="danger" dot>Suspended</Badge>;
+  if (status === "ACTIVE") return <Badge tone="success" dot>Active</Badge>;
+  if (status === "PENDING_DELETION") return <Badge tone="warning" dot>Deletion pending</Badge>;
+  return <Badge tone="danger" dot>Suspended</Badge>;
 }
 
 function AccountTypeBadge({ user }: { user: AdminUser }) {

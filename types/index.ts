@@ -1,5 +1,5 @@
 
-export type UserStatus = "ACTIVE" | "INACTIVE";
+export type UserStatus = "ACTIVE" | "INACTIVE" | "PENDING_DELETION";
 export type UserRole = "CUSTOMER" | "ADMIN";
 export type AccountType = "POSTER" | "CUSTOMER" | "LOVE";
 export type EventStatus = "draft" | "published" | "cancelled";
@@ -24,6 +24,40 @@ export interface AdminUser {
   status: UserStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PendingAccountDeletion {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  deletionRequestedAt: string | null;
+  scheduledPurgeAt: string | null;
+  reactivationRequestedAt: string | null;
+}
+
+export type AccountDeletionAction =
+  | "account.deletion.requested"
+  | "account.deletion.cancelled"
+  | "account.deletion.completed"
+  | "account.deletion.reactivation_requested";
+
+export interface AccountDeletionEvent {
+  id: string;
+  action: AccountDeletionAction | string;
+  actorId: string | null;
+  actorRole: string;
+  subjectId: string | null;
+  changes: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AccountDeletionsPayload {
+  pending: PendingAccountDeletion[];
+  events: AccountDeletionEvent[];
 }
 
 export interface AdminEvent {
