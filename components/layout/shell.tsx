@@ -26,6 +26,7 @@ import { type ConsoleAccess, type ConsolePermission, type PublicEventisSettings 
 
 const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/users": ["users:read"],
+  "/eventis/users/account-deletions": ["users:read"],
   "/eventis/events": ["events:read"],
   "/eventis/plans": ["catalog:manage"],
   "/eventis/installments": ["users:read", "catalog:manage", "installments:manage"],

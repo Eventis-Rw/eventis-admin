@@ -19,6 +19,7 @@ import {
   Smartphone,
   Ticket,
   UserCog,
+  UserX,
   Users,
   Wallet,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export const platforms: Record<PlatformId, Platform> = {
     nav: [
       { label: "Overview", href: "/eventis", icon: LayoutDashboard, status: "available" },
       { label: "Users", href: "/eventis/users", icon: Users, status: "available" },
+      { label: "Account deletions", href: "/eventis/users/account-deletions", icon: UserX, status: "available" },
       { label: "Events", href: "/eventis/events", icon: CalendarDays, status: "partial" },
       { label: "Bookings & tickets", href: "/eventis/bookings", icon: Ticket, status: "unavailable" },
       { label: "Plans & pricing", href: "/eventis/plans", icon: CreditCard, status: "available" },

@@ -7,6 +7,7 @@ import { apiFetch, toResult } from "@/lib/api";
 import { USE_MOCK_DATA } from "@/lib/config";
 import { getMockStore } from "@/lib/mock/data";
 import type {
+  AccountDeletionsPayload,
   AdminEvent,
   AdminUser,
   AuditEntry,
@@ -33,6 +34,13 @@ export const loadUsers = cache(
             (await apiFetch<{ items: AdminUser[] }>("/admin/users", { token }))
               .items,
         ),
+);
+
+export const loadAccountDeletions = cache(
+  async (token: string): Promise<Result<AccountDeletionsPayload>> =>
+    USE_MOCK_DATA
+      ? { ok: true, data: { pending: [], events: [] } }
+      : toResult(() => apiFetch<AccountDeletionsPayload>("/admin/users/account-deletions", { token })),
 );
 
 export const loadEvents = cache(
