@@ -36,6 +36,10 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/moderation": ["reports:manage"],
   "/eventis/audit": ["audit:read"],
   "/eventis/chat": ["chat:view", "chat:groups:view", "chat:direct:view", "chat:reports:view"],
+  "/eventis/live/host-requests": ["live:host-requests:manage"],
+  "/eventis/live/packages": ["live:catalog:manage"],
+  "/eventis/live/gifts": ["live:catalog:manage"],
+  "/eventis/live/wallets": ["live:wallets:read"],
 };
 
 interface ShellUser {
@@ -49,12 +53,14 @@ export function ConsoleShell({
   mock,
   consoleAccess,
   eventisSettings,
+  pendingLiveHostRequests,
   children,
 }: {
   user: ShellUser;
   mock: boolean;
   consoleAccess: ConsoleAccess | null;
   eventisSettings: PublicEventisSettings | null;
+  pendingLiveHostRequests?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -147,6 +153,8 @@ export function ConsoleShell({
           {navigation.map((item) => {
             const active = current.href === item.href;
             const Icon = item.icon;
+            const count =
+              item.href === "/eventis/live/host-requests" ? pendingLiveHostRequests ?? item.count : item.count;
             return (
               <Link
                 key={item.href}
@@ -161,6 +169,17 @@ export function ConsoleShell({
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
                 <span className="flex-1 truncate">{item.label}</span>
+                {count ? (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                      active ? "bg-white/20" : "bg-primary-soft text-primary",
+                    )}
+                    title="Pending review"
+                  >
+                    {count}
+                  </span>
+                ) : null}
                 {!mock && item.status === "unavailable" ? (
                   <span
                     className={cn(
