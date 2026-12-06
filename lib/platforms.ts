@@ -10,8 +10,11 @@ import {
   Images,
   LayoutDashboard,
   Building2,
+  Coins,
   MessageCircle,
   MessageSquare,
+  Gift,
+  Radio,
   Receipt,
   ScrollText,
   Settings,
@@ -31,6 +34,8 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   status?: "available" | "partial" | "unavailable";
+  /** Small numeric badge next to the label, e.g. a pending-review count. Omit or 0 to hide it. */
+  count?: number;
 }
 
 export interface Platform {
@@ -60,6 +65,10 @@ export const platforms: Record<PlatformId, Platform> = {
       { label: "Manual Payments", href: "/eventis/manual-payments", icon: Receipt, status: "available" },
       { label: "Manual Payment Methods", href: "/eventis/manual-payments/methods", icon: Smartphone, status: "available" },
       { label: "Organisers", href: "/eventis/organisers", icon: Building2, status: "partial" },
+      { label: "Go-live requests", href: "/eventis/live/host-requests", icon: Radio, status: "available" },
+      { label: "Coin packages", href: "/eventis/live/packages", icon: Wallet, status: "available" },
+      { label: "Gifts", href: "/eventis/live/gifts", icon: Gift, status: "available" },
+      { label: "Coin wallets", href: "/eventis/live/wallets", icon: Coins, status: "available" },
       { label: "Chat Management", href: "/eventis/chat", icon: MessageCircle, status: "available" },
       { label: "Reports & messages", href: "/eventis/moderation", icon: Flag, status: "available" },
       { label: "Audit log", href: "/eventis/audit", icon: ScrollText, status: "available" },

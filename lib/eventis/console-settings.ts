@@ -22,6 +22,9 @@ export const consolePermissions = {
   "chat:reports:manage": "Assign and annotate chat reports",
   "chat:moderation:manage": "Action or dismiss chat reports",
   "chat:analytics:view": "View chat platform analytics",
+  "live:host-requests:manage": "Review and decide Live go-live requests",
+  "live:catalog:manage": "Manage Live coin packages and gifts",
+  "live:wallets:read": "View Live coin wallets",
 } as const;
 
 export type ConsolePermission = keyof typeof consolePermissions;

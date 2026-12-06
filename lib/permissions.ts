@@ -18,7 +18,10 @@ export type Permission =
   | "chat:reports:view"
   | "chat:reports:manage"
   | "chat:moderation:manage"
-  | "chat:analytics:view";
+  | "chat:analytics:view"
+  | "live:host-requests:manage"
+  | "live:catalog:manage"
+  | "live:wallets:read";
 
 const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   admin: [
@@ -40,6 +43,9 @@ const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     "chat:reports:manage",
     "chat:moderation:manage",
     "chat:analytics:view",
+    "live:host-requests:manage",
+    "live:catalog:manage",
+    "live:wallets:read",
   ],
 };
 
