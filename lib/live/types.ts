@@ -83,3 +83,87 @@ export interface LiveWalletsPage {
   page: number;
   pageSize: number;
 }
+
+export type LivePurchaseStatus = "pending" | "succeeded" | "failed" | "cancelled" | "expired" | "unknown";
+
+export const PURCHASE_STATUS_LABEL: Record<LivePurchaseStatus, string> = {
+  pending: "Pending",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  expired: "Expired",
+  unknown: "Unknown",
+};
+
+export interface LivePurchaseUserSummary {
+  id: string;
+  displayName: string;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface LivePurchaseItem {
+  id: string;
+  status: LivePurchaseStatus;
+  coins: number;
+  amountMinor: string;
+  currency: string;
+  phoneNumber: string;
+  paypackRef: string | null;
+  failureReason: string | null;
+  packageName: string | null;
+  user: LivePurchaseUserSummary;
+  createdAt: string;
+  expiresAt: string;
+  paidAt: string | null;
+  updatedAt: string;
+}
+
+export interface LivePurchasesPage {
+  items: LivePurchaseItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type LiveWithdrawalStatus = "pending" | "processing" | "paid" | "rejected" | "failed";
+
+export const WITHDRAWAL_STATUS_LABEL: Record<LiveWithdrawalStatus, string> = {
+  pending: "Pending",
+  processing: "Processing",
+  paid: "Paid",
+  rejected: "Rejected",
+  failed: "Failed",
+};
+
+export interface LiveWithdrawalUserSummary {
+  displayName: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface LiveWithdrawalItem {
+  id: string;
+  status: LiveWithdrawalStatus;
+  coins: string;
+  amountMinor: string;
+  feeMinor: string;
+  netAmountMinor: string;
+  currency: string;
+  phoneNumber: string;
+  failureReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: LiveWithdrawalUserSummary;
+  paypackRef: string | null;
+  adminNote: string | null;
+  reviewedById: string | null;
+  reviewedAt: string | null;
+}
+
+export interface LiveWithdrawalsPage {
+  items: LiveWithdrawalItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

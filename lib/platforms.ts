@@ -14,6 +14,7 @@ import {
   MessageCircle,
   MessageSquare,
   Gift,
+  History,
   Radio,
   Receipt,
   ScrollText,
@@ -36,6 +37,8 @@ export interface NavItem {
   status?: "available" | "partial" | "unavailable";
   /** Small numeric badge next to the label, e.g. a pending-review count. Omit or 0 to hide it. */
   count?: number;
+  /** Groups consecutive items under a small header in the sidebar, e.g. "Live". */
+  section?: string;
 }
 
 export interface Platform {
@@ -65,10 +68,12 @@ export const platforms: Record<PlatformId, Platform> = {
       { label: "Manual Payments", href: "/eventis/manual-payments", icon: Receipt, status: "available" },
       { label: "Manual Payment Methods", href: "/eventis/manual-payments/methods", icon: Smartphone, status: "available" },
       { label: "Organisers", href: "/eventis/organisers", icon: Building2, status: "partial" },
-      { label: "Go-live requests", href: "/eventis/live/host-requests", icon: Radio, status: "available" },
-      { label: "Coin packages", href: "/eventis/live/packages", icon: Wallet, status: "available" },
-      { label: "Gifts", href: "/eventis/live/gifts", icon: Gift, status: "available" },
-      { label: "Coin wallets", href: "/eventis/live/wallets", icon: Coins, status: "available" },
+      { label: "Go-live requests", href: "/eventis/live/host-requests", icon: Radio, status: "available", section: "Live" },
+      { label: "Coin packages", href: "/eventis/live/packages", icon: Wallet, status: "available", section: "Live" },
+      { label: "Gifts", href: "/eventis/live/gifts", icon: Gift, status: "available", section: "Live" },
+      { label: "Coin wallets", href: "/eventis/live/wallets", icon: Coins, status: "available", section: "Live" },
+      { label: "Coin purchases", href: "/eventis/live/purchases", icon: History, status: "available", section: "Live" },
+      { label: "Withdrawals", href: "/eventis/live/withdrawals", icon: Receipt, status: "available", section: "Live" },
       { label: "Chat Management", href: "/eventis/chat", icon: MessageCircle, status: "available" },
       { label: "Reports & messages", href: "/eventis/moderation", icon: Flag, status: "available" },
       { label: "Audit log", href: "/eventis/audit", icon: ScrollText, status: "available" },

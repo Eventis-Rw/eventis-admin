@@ -31,15 +31,15 @@ export function WalletsTable({ initialPage }: { initialPage: LiveWalletsPage }) 
   const [, startTransition] = useTransition();
   const requestId = useRef(0);
 
-  function fetchPage(nextQ: string, nextPage: number) {
+  function fetchPage(nextQ: string, nextPage: number, opts?: { silent?: boolean }) {
     const id = ++requestId.current;
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     startTransition(async () => {
       const result = await listWalletsAction({ q: nextQ || undefined, page: nextPage, pageSize: LIMIT });
       if (id !== requestId.current) return;
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
       if (!result.ok) {
-        setLoadError(result.error);
+        if (!opts?.silent) setLoadError(result.error);
         return;
       }
       setLoadError("");
@@ -56,6 +56,13 @@ export function WalletsTable({ initialPage }: { initialPage: LiveWalletsPage }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  // Keep balances live without a manual page refresh.
+  useEffect(() => {
+    const interval = setInterval(() => fetchPage(q, page, { silent: true }), 7000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, page]);
+
   function changePage(next: number) {
     setPage(next);
     fetchPage(q, next);
@@ -65,7 +72,7 @@ export function WalletsTable({ initialPage }: { initialPage: LiveWalletsPage }) 
     <Card>
       <CardHeader
         title="Coin wallets"
-        description="Read-only. Every balance is 0 until a payment feature exists to credit it."
+        description="Read-only. Balances update automatically once a Paypack coin purchase is confirmed."
       />
       <div className="border-b border-border p-4">
         <SearchInput

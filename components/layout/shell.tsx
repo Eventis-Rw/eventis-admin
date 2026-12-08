@@ -40,6 +40,8 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/live/packages": ["live:catalog:manage"],
   "/eventis/live/gifts": ["live:catalog:manage"],
   "/eventis/live/wallets": ["live:wallets:read"],
+  "/eventis/live/purchases": ["live:transactions:read"],
+  "/eventis/live/withdrawals": ["live:withdrawals:manage"],
 };
 
 interface ShellUser {
@@ -150,48 +152,55 @@ export function ConsoleShell({
           aria-label={`${platformName} navigation`}
           className="mt-4 flex-1 space-y-0.5 overflow-y-auto"
         >
-          {navigation.map((item) => {
+          {navigation.map((item, index) => {
             const active = current.href === item.href;
             const Icon = item.icon;
             const count =
               item.href === "/eventis/live/host-requests" ? pendingLiveHostRequests ?? item.count : item.count;
+            const showSectionHeader = item.section && navigation[index - 1]?.section !== item.section;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary-soft text-primary ring-1 ring-inset ring-primary/10"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="flex-1 truncate">{item.label}</span>
-                {count ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                      active ? "bg-white/20" : "bg-primary-soft text-primary",
-                    )}
-                    title="Pending review"
-                  >
-                    {count}
-                  </span>
+              <div key={item.href}>
+                {showSectionHeader ? (
+                  <p className="mt-3 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/70">
+                    {item.section}
+                  </p>
                 ) : null}
-                {!mock && item.status === "unavailable" ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                      active ? "bg-white/20" : "bg-muted",
-                    )}
-                    title="Needs backend support"
-                  >
-                    API
-                  </span>
-                ) : null}
-              </Link>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary-soft text-primary ring-1 ring-inset ring-primary/10"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {count ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                        active ? "bg-white/20" : "bg-primary-soft text-primary",
+                      )}
+                      title="Pending review"
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                  {!mock && item.status === "unavailable" ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                        active ? "bg-white/20" : "bg-muted",
+                      )}
+                      title="Needs backend support"
+                    >
+                      API
+                    </span>
+                  ) : null}
+                </Link>
+              </div>
             );
           })}
         </nav>
