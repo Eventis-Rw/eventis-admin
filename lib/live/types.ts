@@ -126,6 +126,60 @@ export interface LivePurchasesPage {
   pageSize: number;
 }
 
+export type PurchaseVerdictKind = "SUCCESS" | "PENDING" | "FAILED" | "MISMATCH" | "NOT_FOUND" | "UNAVAILABLE";
+
+export const PURCHASE_VERDICT_LABEL: Record<PurchaseVerdictKind, string> = {
+  SUCCESS: "Payment successful",
+  PENDING: "Payment pending",
+  FAILED: "Payment failed",
+  MISMATCH: "Amount or transaction mismatch",
+  NOT_FOUND: "Transaction not found",
+  UNAVAILABLE: "Verification unavailable",
+};
+
+export interface PurchaseVerdict {
+  verdict: PurchaseVerdictKind;
+  paypackStatus: string | null;
+  paypackAmount: number | null;
+  paypackKind: "CASHIN" | "CASHOUT" | null;
+  detail: string | null;
+}
+
+export interface LiveReconciliationItem extends LivePurchaseItem {
+  walletCredited: boolean;
+  reconciledAt: string | null;
+  reconciledByAdminId: string | null;
+}
+
+export interface LiveReconciliationStats {
+  pending: number;
+  succeeded: number;
+  failed: number;
+  requiresInvestigation: number;
+  reconciled: number;
+}
+
+export interface LiveReconciliationPage {
+  items: LiveReconciliationItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  stats: LiveReconciliationStats;
+}
+
+export interface LiveReconciliationStatus {
+  id: string;
+  status: LivePurchaseStatus;
+  coins: number;
+  amountMinor: string;
+  currency: string;
+  paypackRef: string | null;
+  failureReason: string | null;
+  walletCredited: boolean;
+  reconciledAt: string | null;
+  reconciledByAdminId: string | null;
+}
+
 export type LiveWithdrawalStatus = "pending" | "processing" | "paid" | "rejected" | "failed";
 
 export const WITHDRAWAL_STATUS_LABEL: Record<LiveWithdrawalStatus, string> = {

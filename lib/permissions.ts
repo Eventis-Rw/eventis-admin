@@ -23,7 +23,8 @@ export type Permission =
   | "live:catalog:manage"
   | "live:wallets:read"
   | "live:transactions:read"
-  | "live:withdrawals:manage";
+  | "live:withdrawals:manage"
+  | "live:reconciliation:manage";
 
 const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   admin: [
@@ -50,6 +51,7 @@ const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     "live:wallets:read",
     "live:transactions:read",
     "live:withdrawals:manage",
+    "live:reconciliation:manage",
   ],
 };
 

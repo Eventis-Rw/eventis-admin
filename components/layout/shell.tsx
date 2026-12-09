@@ -41,6 +41,7 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/live/gifts": ["live:catalog:manage"],
   "/eventis/live/wallets": ["live:wallets:read"],
   "/eventis/live/purchases": ["live:transactions:read"],
+  "/eventis/live/reconciliation": ["live:reconciliation:manage"],
   "/eventis/live/withdrawals": ["live:withdrawals:manage"],
 };
 
