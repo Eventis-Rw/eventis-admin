@@ -32,6 +32,8 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/installments": ["users:read", "catalog:manage", "installments:manage"],
   "/eventis/manual-payments": ["subscriptions:activate"],
   "/eventis/manual-payments/methods": ["catalog:manage"],
+  "/eventis/automatic-payments": ["payments:subscriptions:manage"],
+  "/eventis/payment-settings": ["payments:subscriptions:manage"],
   "/eventis/organisers": ["users:read", "organisers:verify", "promotions:manage", "subscriptions:activate"],
   "/eventis/moderation": ["reports:manage"],
   "/eventis/audit": ["audit:read"],

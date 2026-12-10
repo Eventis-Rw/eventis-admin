@@ -22,11 +22,13 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  SlidersHorizontal,
   Ticket,
   UserCog,
   UserX,
   Users,
   Wallet,
+  Zap,
 } from "lucide-react";
 
 export type PlatformId = "eventis" | "find-love";
@@ -68,6 +70,8 @@ export const platforms: Record<PlatformId, Platform> = {
       { label: "Installments", href: "/eventis/installments", icon: Wallet, status: "available" },
       { label: "Manual Payments", href: "/eventis/manual-payments", icon: Receipt, status: "available" },
       { label: "Manual Payment Methods", href: "/eventis/manual-payments/methods", icon: Smartphone, status: "available" },
+      { label: "Automatic Payments", href: "/eventis/automatic-payments", icon: Zap, status: "available" },
+      { label: "Payment Settings", href: "/eventis/payment-settings", icon: SlidersHorizontal, status: "available" },
       { label: "Organisers", href: "/eventis/organisers", icon: Building2, status: "partial" },
       { label: "Go-live requests", href: "/eventis/live/host-requests", icon: Radio, status: "available", section: "Live" },
       { label: "Coin packages", href: "/eventis/live/packages", icon: Wallet, status: "available", section: "Live" },
@@ -97,6 +101,8 @@ export const platforms: Record<PlatformId, Platform> = {
       { label: "Membership Payments", href: "/find-love/payments", icon: Wallet, status: "available" },
       { label: "Manual Payments", href: "/find-love/manual-payments", icon: Receipt, status: "available" },
       { label: "Manual Payment Methods", href: "/find-love/manual-payments/methods", icon: Smartphone, status: "available" },
+      { label: "Automatic Payments", href: "/find-love/automatic-payments", icon: Zap, status: "available" },
+      { label: "Payment Settings", href: "/find-love/payment-settings", icon: SlidersHorizontal, status: "available" },
       { label: "Connections", href: "/find-love/connections", icon: HeartHandshake, status: "available" },
       { label: "Messages & Support", href: "/find-love/support", icon: MessageSquare, status: "available" },
       { label: "Reports & Safety", href: "/find-love/safety", icon: ShieldAlert, status: "available" },

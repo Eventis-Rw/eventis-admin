@@ -86,7 +86,6 @@ export function WithdrawalsTable({ initialPage }: { initialPage: LiveWithdrawals
   useEffect(() => {
     const interval = setInterval(() => fetchPage(filters, page, { silent: true }), 7000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, page]);
 
   function applyFilters(next: Filters) {

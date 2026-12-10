@@ -7,7 +7,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { apiFetch, toResult } from "@/lib/api";
-import { reviewApplication } from "@/lib/eventis/console-actions";
+import { recheckApplicationPayment, reviewApplication } from "@/lib/eventis/console-actions";
 import { requireAdmin } from "@/lib/session";
 
 type Application = {
@@ -22,6 +22,11 @@ type Application = {
   rejectionReason: string | null;
   user: { displayName: string | null; email: string | null; phone: string | null } | null;
   payment: { id: string; reference: string; status: string; amountMinor: string; currency: string; plan: unknown; paymentMethod: unknown; reviewedAt: string | null; verifiedTransactionId: string | null } | null;
+  automaticPayment: {
+    id: string; reference: string; status: string; amountMinor: string; currency: string;
+    planName: string | null; providerTransactionId: string | null; failureReason: string | null;
+    expiresAt: string; paidAt: string | null;
+  } | null;
 };
 
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -55,9 +60,24 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     <p>Plan: {JSON.stringify(row.payment.plan)} · Method: {JSON.stringify(row.payment.paymentMethod)}</p>
                     <a href={`/api/manual-payments/${encodeURIComponent(row.payment.id)}/receipt`} target="_blank" rel="noreferrer" className="text-primary underline">View receipt</a>
                   </div>
+                ) : row.automaticPayment ? (
+                  <div>
+                    <p>
+                      Automatic payment: {row.automaticPayment.reference} · {row.automaticPayment.status} ·{" "}
+                      {row.automaticPayment.currency} {row.automaticPayment.amountMinor}
+                    </p>
+                    <p>Plan: {row.automaticPayment.planName ?? "Organiser subscription"}</p>
+                    <p>Provider transaction: {row.automaticPayment.providerTransactionId || "Not recorded"}</p>
+                    {row.automaticPayment.failureReason ? <p>Note: {row.automaticPayment.failureReason}</p> : null}
+                    {row.status !== "APPROVED" ? (
+                      <AdminActionForm action={recheckApplicationPayment.bind(null, row.automaticPayment.id)}>
+                        <Button type="submit">Recheck payment now</Button>
+                      </AdminActionForm>
+                    ) : null}
+                  </div>
                 ) : <p>No payment submitted.</p>}
                 {row.rejectionReason ? <p>Rejection reason: {row.rejectionReason}</p> : null}
-                {row.status === "IN_REVIEW" ? (
+                {row.status === "IN_REVIEW" || (row.status === "PENDING_PAYMENT" && !row.payment) ? (
                   <AdminActionForm action={reviewApplication.bind(null, row.id)}>
                     <label className="block max-w-lg space-y-1">Reason for rejection<Input name="rejectionReason" maxLength={1000} /></label>
                     <div className="flex gap-2">
