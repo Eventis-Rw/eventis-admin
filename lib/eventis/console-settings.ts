@@ -28,6 +28,7 @@ export const consolePermissions = {
   "live:transactions:read": "View Live coin purchase transactions",
   "live:withdrawals:manage": "Review and approve creator cash-out requests",
   "live:reconciliation:manage": "Verify and reconcile stuck Live coin purchases against Paypack",
+  "payments:subscriptions:manage": "Manage automatic payment mode and Paypack subscription settings",
 } as const;
 
 export type ConsolePermission = keyof typeof consolePermissions;

@@ -74,11 +74,10 @@ export async function toResult<T>(work: () => Promise<T>): Promise<Result<T>> {
     if (error instanceof ApiError) {
       if (error.status === 401)
         return { ok: false, error: "Your session has expired. Sign in again." };
-      if (error.status === 403)
-        return {
-          ok: false,
-          error: "You do not have permission to access this resource.",
-        };
+      // 403 isn't only "you lack console permission" — the API also uses it for business-rule
+      // rejections (e.g. activating a subscription for a user who isn't an approved organiser
+      // yet). Those come with a specific, already-safe message; showing a blanket "no
+      // permission" text there hides the real reason from an admin who does have access.
       return { ok: false, error: error.message };
     }
     return {

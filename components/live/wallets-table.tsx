@@ -53,14 +53,12 @@ export function WalletsTable({ initialPage }: { initialPage: LiveWalletsPage }) 
       fetchPage(q, 1);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
   // Keep balances live without a manual page refresh.
   useEffect(() => {
     const interval = setInterval(() => fetchPage(q, page, { silent: true }), 7000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, page]);
 
   function changePage(next: number) {

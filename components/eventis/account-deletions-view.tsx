@@ -68,9 +68,9 @@ export function AccountDeletionsView({ data }: { data: AccountDeletionsPayload }
           <h2 className="text-sm font-bold">Pending deletions ({data.pending.length})</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             These accounts are deactivated and hidden everywhere on Eventis. Most recover on their own — the
-            person simply signs back in before their scheduled purge date. If they can't sign in, the
+            person simply signs back in before their scheduled purge date. If they can&apos;t sign in, the
             deletion-confirmation email they received has a link to request help; once they submit it, it
-            shows up here as "Reopen requested" for you to review and reactivate manually. After the purge
+            shows up here as &quot;Reopen requested&quot; for you to review and reactivate manually. After the purge
             date, the backend permanently and irreversibly deletes the account on its own.
           </p>
         </div>
@@ -122,7 +122,7 @@ export function AccountDeletionsView({ data }: { data: AccountDeletionsPayload }
       >
         <p className="text-sm text-muted-foreground">
           This cancels the pending deletion immediately and restores full access — the same as if the person
-          had signed back in themselves. Only do this once you've confirmed the request is genuinely theirs.
+          had signed back in themselves. Only do this once you&apos;ve confirmed the request is genuinely theirs.
         </p>
       </Dialog>
 
