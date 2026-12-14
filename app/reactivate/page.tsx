@@ -53,7 +53,7 @@ async function Content({ token }: { token: string }) {
       <p className="mb-5 mt-1 text-sm text-muted-foreground">
         Your account ({maskedEmail || maskedPhone || "yours"}) is deactivated and scheduled to be permanently
         deleted{scheduledPurgeAt ? ` on ${fmtDate(scheduledPurgeAt)}` : ""}. The fastest way back is simply
-        signing back in. If that isn't working for you, submit a request below and an admin will review it.
+        signing back in. If that isn&apos;t working for you, submit a request below and an admin will review it.
       </p>
       <ReactivationForm token={token} alreadyRequested={alreadyRequested} />
     </>

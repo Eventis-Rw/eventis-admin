@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { apiFetch, toResult } from "@/lib/api";
 import { USE_MOCK_DATA } from "@/lib/config";
-import { requireAdmin } from "@/lib/session";
+import { requireAdmin, requirePermission } from "@/lib/session";
 import { organiserWorkflows, type OrganiserWorkflow } from "./console-settings";
+import type { PaymentRecheckResult } from "@/lib/automatic-payments/types";
 
 type Feedback = { error?: string; message?: string };
 
@@ -78,4 +79,31 @@ export async function reviewApplication(id: string, _: Feedback, form: FormData)
   return submit(`/admin/organiser-applications/${encodeURIComponent(id)}/review`, "POST",
     operation === "approve" ? { status: "APPROVED" } : { status: "REJECTED", rejectionReason },
     "/eventis/organisers/applications");
+}
+
+const RECHECK_VERDICT_MESSAGE: Record<PaymentRecheckResult["verdict"], string> = {
+  recovered: "Recovered — Paypack confirmed this payment succeeded. Approve the application below if its content is ready.",
+  failed: "Paypack reports this payment failed.",
+  expired: "Marked expired — past its payment window with no confirmation.",
+  unchanged: "No change — still pending, or already settled.",
+  resynced: "Already succeeded — re-synced its record. Approve the application below if its content is ready.",
+  resync_failed: "Already succeeded, but re-syncing its record failed — see server logs.",
+  check_failed: "Couldn't reach Paypack to verify this payment — try again shortly, or see server logs.",
+};
+
+/** Verifies an applicant's automatic (Paypack) payment against Paypack live and, if
+ * confirmed successful, recovers it through the normal activation path — the same
+ * safe recheck the automatic-payments screen offers, surfaced here too so an admin
+ * never has to go hunting for the matching payment on another screen. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature required for .bind(null, paymentId) usage with useActionState
+export async function recheckApplicationPayment(paymentId: string, _: Feedback, _form: FormData): Promise<Feedback> {
+  const { token } = await requirePermission("payments:subscriptions:manage");
+  if (USE_MOCK_DATA) return { error: "Switch to API mode to save changes." };
+  const result = await toResult(() =>
+    apiFetch<PaymentRecheckResult>(`/admin/payments/${encodeURIComponent(paymentId)}/recheck`, { token, method: "POST" }),
+  );
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/eventis/organisers/applications");
+  revalidatePath("/eventis/automatic-payments");
+  return { message: RECHECK_VERDICT_MESSAGE[result.data.verdict] };
 }

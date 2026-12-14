@@ -16,8 +16,8 @@ export function ReactivationForm({ token, alreadyRequested }: { token: string; a
       <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm text-success">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>
-          Your request has been sent to our team. We'll review it and reach out if we need anything else from
-          you — there's nothing more to do here.
+          Your request has been sent to our team. We&apos;ll review it and reach out if we need anything else from
+          you — there&apos;s nothing more to do here.
         </span>
       </div>
     );
@@ -36,7 +36,7 @@ export function ReactivationForm({ token, alreadyRequested }: { token: string; a
 
       <div className="space-y-1.5">
         <label htmlFor="message" className="text-sm font-medium">
-          Anything that helps us confirm it's you (optional)
+          Anything that helps us confirm it&apos;s you (optional)
         </label>
         <textarea
           id="message"

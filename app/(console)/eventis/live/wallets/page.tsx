@@ -39,7 +39,7 @@ function Header() {
     <div className="border-b border-border pb-4">
       <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Coin wallets</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Read-only. Nothing in the system can credit a wallet until a real payment feature ships.
+        Read-only. Balances are credited automatically by confirmed Paypack coin purchases — see Coin purchases for the transaction trail.
       </p>
     </div>
   );
