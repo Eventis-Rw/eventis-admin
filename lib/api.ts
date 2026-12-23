@@ -57,11 +57,32 @@ export async function apiFetch<T>(
 
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const body = (payload ?? {}) as { message?: string; code?: string };
+    const body = (payload ?? {}) as {
+      message?: string;
+      code?: string;
+      fields?: Record<string, string[]>;
+      error?: {
+        message?: string;
+        code?: string;
+        fields?: Record<string, string[]>;
+        details?: Record<string, string[]>;
+      };
+    };
+    const fieldBag = body.fields ?? body.error?.fields ?? body.error?.details;
+    const fieldMessages = fieldBag
+      ? Object.values(fieldBag)
+          .flat()
+          .filter((msg): msg is string => typeof msg === "string" && msg.trim().length > 0)
+      : [];
+    const message =
+      fieldMessages[0] ??
+      body.error?.message ??
+      body.message ??
+      `Request failed (${response.status})`;
     throw new ApiError(
-      body.message ?? `Request failed (${response.status})`,
+      message,
       response.status,
-      body.code,
+      body.error?.code ?? body.code,
     );
   }
   return payload as T;

@@ -27,6 +27,8 @@ export interface ManualPaymentsFilter {
 function revalidateReviewPaths() {
   revalidatePath("/find-love/manual-payments");
   revalidatePath("/eventis/manual-payments");
+  revalidatePath("/eventis/organisers/applications");
+  revalidatePath("/eventis/organisers");
 }
 
 export async function listManualPaymentsAction(
@@ -78,11 +80,12 @@ export async function approveManualPaymentAction(
   verifiedTransactionId?: string,
 ): Promise<Result<ManualPaymentSubmission>> {
   const { token } = await requireAdmin();
+  const trimmed = verifiedTransactionId?.trim();
   const result = await toResult(() =>
     apiFetch<ManualPaymentSubmission>(`/admin/manual-payments/${id}/approve`, {
       method: "POST",
       token,
-      body: verifiedTransactionId ? { verified_transaction_id: verifiedTransactionId } : undefined,
+      body: trimmed ? { verified_transaction_id: trimmed } : {},
     }),
   );
   if (result.ok) revalidateReviewPaths();

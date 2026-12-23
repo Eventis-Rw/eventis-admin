@@ -77,11 +77,20 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                   </div>
                 ) : <p>No payment submitted.</p>}
                 {row.rejectionReason ? <p>Rejection reason: {row.rejectionReason}</p> : null}
+                {row.status === "PENDING_PAYMENT" && row.payment ? (
+                  <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+                    Verify the linked manual payment in{" "}
+                    <Link href="/eventis/manual-payments" className="font-semibold text-primary underline">
+                      Manual Payments
+                    </Link>{" "}
+                    first to unlock application approval.
+                  </p>
+                ) : null}
                 {row.status === "IN_REVIEW" || (row.status === "PENDING_PAYMENT" && !row.payment) ? (
-                  <AdminActionForm action={reviewApplication.bind(null, row.id)}>
+                  <AdminActionForm key={row.status} action={reviewApplication.bind(null, row.id)}>
                     <label className="block max-w-lg space-y-1">Reason for rejection<Input name="rejectionReason" maxLength={1000} /></label>
                     <div className="flex gap-2">
-                      <Button type="submit" name="operation" value="approve">Approve application</Button>
+                      <Button type="submit" name="operation" value="approve" variant="success">Approve application</Button>
                       <Button type="submit" name="operation" value="reject" variant="destructive">Reject application</Button>
                     </div>
                   </AdminActionForm>
