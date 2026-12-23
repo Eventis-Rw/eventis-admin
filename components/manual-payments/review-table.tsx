@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
 import { CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
 
 import { Pagination } from "@/components/shared/pagination";
@@ -291,13 +292,22 @@ function ReviewDialog({
 
   function approve() {
     if (!submission) return;
-    setError("");
-    startTransition(async () => {
-      if (submission.platform === "organiser" && !verifiedTransactionId.trim()) {
-        setError("Enter the verified provider transaction ID.");
+    const trimmedTxId = verifiedTransactionId.trim();
+    if (submission.platform === "organiser") {
+      if (!trimmedTxId) {
+        setError("Enter the verified provider transaction ID from the payment receipt.");
         return;
       }
-      const result = await approveManualPaymentAction(submission.id, verifiedTransactionId.trim() || undefined);
+      if (!/^[A-Za-z0-9-]{4,160}$/.test(trimmedTxId)) {
+        setError(
+          "Provider transaction ID must be 4–160 letters, numbers, or hyphens (no spaces or special symbols).",
+        );
+        return;
+      }
+    }
+    setError("");
+    startTransition(async () => {
+      const result = await approveManualPaymentAction(submission.id, trimmedTxId || undefined);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -379,10 +389,25 @@ function ReviewDialog({
         </div>
 
         {decided ? (
-          <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
-            This submission has already been {STATUS_LABEL[submission.status].toLowerCase()}. No further action is
-            needed.
-          </p>
+          <div className="space-y-2 rounded-xl bg-muted px-3 py-2.5 text-sm text-muted-foreground">
+            <p>
+              This submission has already been {STATUS_LABEL[submission.status].toLowerCase()}. No further action is
+              needed.
+            </p>
+            {submission.status === "approved" && submission.platform === "organiser" ? (
+              <p>
+                For first-time organiser applicants, complete final approval in{" "}
+                <Link
+                  href="/eventis/organisers/applications"
+                  className="font-semibold text-primary underline"
+                  onClick={onClose}
+                >
+                  Organiser applications
+                </Link>{" "}
+                to unlock their dashboard.
+              </p>
+            ) : null}
+          </div>
         ) : rejecting ? (
           <div className="space-y-3 rounded-xl border border-border p-4">
             <Field label="Rejection reason (shown to the member)">
@@ -395,8 +420,14 @@ function ReviewDialog({
               />
             </Field>
             <p className="text-xs text-muted-foreground">{reason.trim().length}/1000 characters (minimum 3).</p>
+            {error ? (
+              <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
+                {error}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setRejecting(false)} disabled={isPending}>
+              <Button variant="secondary" onClick={() => { setRejecting(false); setError(""); }} disabled={isPending}>
                 Cancel
               </Button>
               <Button variant="destructive" onClick={reject} loading={isPending}>
@@ -415,11 +446,27 @@ function ReviewDialog({
             {submission.platform === "organiser" ? (
               <label className="block space-y-1 text-sm">
                 Verified provider transaction ID
-                <input value={verifiedTransactionId} onChange={(event) => setVerifiedTransactionId(event.target.value)} maxLength={160} className="w-full rounded-md border border-border bg-background px-3 py-2" />
+                <input
+                  value={verifiedTransactionId}
+                  onChange={(event) => setVerifiedTransactionId(event.target.value)}
+                  placeholder="e.g. MP260412-123456"
+                  maxLength={160}
+                  autoFocus
+                  className="w-full rounded-md border border-border bg-background px-3 py-2"
+                />
+                <span className="block text-xs text-muted-foreground">
+                  4–160 letters, numbers, or hyphens (no spaces).
+                </span>
               </label>
             ) : null}
+            {error ? (
+              <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
+                {error}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setConfirmApprove(false)} disabled={isPending}>
+              <Button variant="secondary" onClick={() => { setConfirmApprove(false); setError(""); }} disabled={isPending}>
                 Cancel
               </Button>
               <Button variant="success" onClick={approve} loading={isPending}>
@@ -430,11 +477,11 @@ function ReviewDialog({
           </div>
         ) : (
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="destructive" onClick={() => setRejecting(true)}>
+            <Button variant="destructive" onClick={() => { setError(""); setRejecting(true); }}>
               <XCircle className="h-4 w-4" />
               Reject
             </Button>
-            <Button variant="success" onClick={() => setConfirmApprove(true)}>
+            <Button variant="success" onClick={() => { setError(""); setConfirmApprove(true); }}>
               <CheckCircle2 className="h-4 w-4" />
               Approve
             </Button>
