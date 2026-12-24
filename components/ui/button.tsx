@@ -10,10 +10,10 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:opacity-90",
-        secondary: "border border-border bg-card text-foreground hover:bg-muted",
+        secondary: "border border-border bg-surface text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         destructive: "bg-destructive text-white hover:opacity-90",
-        success: "bg-success text-white hover:opacity-90",
+        success: "bg-success text-[#08120C] hover:opacity-90",
       },
       size: {
         sm: "h-8 px-3",

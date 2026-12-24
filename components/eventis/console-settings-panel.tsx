@@ -8,20 +8,110 @@ import { consolePermissions, type ConsolePermission, type ConsoleRoles, type Eve
 export function EventisSettingsPanel({ settings }: { settings: EventisSettings }) {
   return (
     <Card>
-      <CardHeader title="Global Eventis settings" />
+      <CardHeader
+        title="Global Eventis settings & feature controls"
+        description="Changes take effect across the mobile app and API immediately."
+      />
       <div className="p-5">
         <AdminActionForm key={settings.revision} action={saveEventisSettings}>
           <input type="hidden" name="revision" value={settings.revision} />
-          <label className="block space-y-1 text-sm">Display name
-            <Input name="displayName" defaultValue={settings.displayName} required maxLength={80} />
+          <input type="hidden" name="includeFlags" value="1" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1 text-sm">
+              Display name
+              <Input name="displayName" defaultValue={settings.displayName} required maxLength={80} />
+            </label>
+            <label className="block space-y-1 text-sm">
+              Support email
+              <Input name="supportEmail" type="email" defaultValue={settings.supportEmail ?? ""} maxLength={254} />
+            </label>
+          </div>
+          <label className="block space-y-1 text-sm">
+            Platform announcement
+            <textarea
+              name="announcement"
+              defaultValue={settings.announcement ?? ""}
+              maxLength={500}
+              className="block min-h-20 w-full rounded-xl border border-border bg-input p-3"
+            />
           </label>
-          <label className="block space-y-1 text-sm">Support email
-            <Input name="supportEmail" type="email" defaultValue={settings.supportEmail ?? ""} maxLength={254} />
-          </label>
-          <label className="block space-y-1 text-sm">Announcement
-            <textarea name="announcement" defaultValue={settings.announcement ?? ""} maxLength={500}
-              className="block min-h-24 w-full rounded-xl border border-border bg-input p-3" />
-          </label>
+
+          <fieldset className="space-y-2.5 rounded-xl border border-border bg-surface p-4">
+            <legend className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Mobile Feature Switches
+            </legend>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="coinsEnabled"
+                defaultChecked={Boolean(settings.coinsEnabled)}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <span>
+                <span className="block font-semibold">Live Coins System</span>
+                <span className="block text-xs text-muted-foreground">
+                  When OFF, coin wallets, recharge buttons, and coin purchases are hidden and blocked on mobile &amp; API.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="giftsEnabled"
+                defaultChecked={Boolean(settings.giftsEnabled)}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <span>
+                <span className="block font-semibold">Virtual Gifting System</span>
+                <span className="block text-xs text-muted-foreground">
+                  When OFF, Live works as a normal free live-streaming platform (go live, watch, chat, stage requests) with no gifts.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="liveEnabled"
+                defaultChecked={settings.liveEnabled !== false}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <span>
+                <span className="block font-semibold">Live Streaming</span>
+                <span className="block text-xs text-muted-foreground">
+                  Allow approved hosts to start new live video &amp; audio rooms.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="storiesEnabled"
+                defaultChecked={settings.storiesEnabled !== false}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <span>
+                <span className="block font-semibold">Organiser Stories</span>
+                <span className="block text-xs text-muted-foreground">
+                  Allow organisers and hosts to publish 24-hour photo, video, and text stories.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="maintenanceMode"
+                defaultChecked={Boolean(settings.maintenanceMode)}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <span>
+                <span className="block font-semibold text-warning">Maintenance Mode</span>
+                <span className="block text-xs text-muted-foreground">
+                  Signals maintenance mode to mobile clients and displays the platform announcement banner.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+
           <Button type="submit">Save settings</Button>
         </AdminActionForm>
       </div>

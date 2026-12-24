@@ -28,10 +28,24 @@ export async function saveEventisSettings(_: Feedback, form: FormData) {
   const supportEmail = field(form, "supportEmail") || null;
   const announcement = field(form, "announcement") || null;
   if (!displayName) return { error: "Enter the platform display name." };
-  const result = await submit("/admin/eventis/settings", "PUT", {
-    displayName, supportEmail, announcement, revision: Number(field(form, "revision")),
-  }, "/eventis/settings");
-  if (result.message) revalidatePath("/eventis", "layout");
+  const payload: Record<string, unknown> = {
+    displayName,
+    supportEmail,
+    announcement,
+    revision: Number(field(form, "revision")),
+  };
+  if (form.has("includeFlags")) {
+    payload.coinsEnabled = form.get("coinsEnabled") === "on";
+    payload.giftsEnabled = form.get("giftsEnabled") === "on";
+    payload.liveEnabled = form.get("liveEnabled") === "on";
+    payload.storiesEnabled = form.get("storiesEnabled") === "on";
+    payload.maintenanceMode = form.get("maintenanceMode") === "on";
+  }
+  const result = await submit("/admin/eventis/settings", "PUT", payload, "/eventis/settings");
+  if (result.message) {
+    revalidatePath("/eventis", "layout");
+    revalidatePath("/eventis/live");
+  }
   return result;
 }
 

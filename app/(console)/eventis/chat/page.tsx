@@ -2,20 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ChatConversationsTable } from "@/components/eventis/chat-conversations-table";
+import { ChatExtrasPanel } from "@/components/eventis/chat-extras-panel";
 import { ChatOverviewStats } from "@/components/eventis/chat-overview-stats";
 import { ErrorState } from "@/components/ui/states";
 import { loadChatConversations, loadChatOverview } from "@/lib/eventis/chat-data";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
 import type { ConsolePermission } from "@/lib/eventis/console-settings";
+import { loadChatExtras } from "@/lib/eventis/platform-data";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Chat Management" };
 
 export default async function ChatManagementPage() {
   const { token } = await requireAdmin();
-  const [overview, conversations, access] = await Promise.all([
+  const [overview, conversations, extras, access] = await Promise.all([
     loadChatOverview(token),
     loadChatConversations(token, { limit: 200 }),
+    loadChatExtras(token),
     loadConsoleAccess(token),
   ]);
 
@@ -47,6 +50,8 @@ export default async function ChatManagementPage() {
         canDelete={has("chat:groups:delete")}
         canManageMembers={has("chat:members:manage")}
       />
+
+      {extras.ok ? <ChatExtrasPanel extras={extras.data} /> : null}
     </div>
   );
 }
