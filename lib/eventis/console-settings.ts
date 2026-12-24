@@ -1,16 +1,21 @@
 export const consolePermissions = {
   "users:read": "View users and organiser accounts",
-  "users:manage": "Suspend or reactivate customer accounts",
+  "users:manage": "Suspend, reactivate, and manage user roles & sessions",
   "events:read": "View events",
+  "events:manage": "Publish, pause, cancel, delete events and moderate comments",
+  "bookings:read": "View ticket bookings, passes, and gate check-ins",
+  "bookings:manage": "Cancel or refund ticket bookings",
+  "stories:manage": "View and moderate organiser stories",
+  "activity:read": "View live platform activity across all mobile actions",
   "catalog:manage": "Manage organiser plans and pricing",
   "installments:manage": "Manage Eventis installments",
   "reports:manage": "Review Eventis reports",
   "audit:read": "View the Eventis audit log",
   "findlove:manage": "Manage FindLove",
-  "organisers:verify": "Review business verifications",
+  "organisers:verify": "Verify or unverify organisations and review applications",
   "promotions:manage": "Review and activate promotions",
   "subscriptions:activate": "View and activate organiser subscriptions",
-  "settings:manage": "Edit global Eventis settings",
+  "settings:manage": "Edit global Eventis settings and feature flags",
   "chat:view": "View chat overview and analytics",
   "chat:direct:view": "View direct conversations",
   "chat:groups:view": "View groups and their members",
@@ -22,6 +27,7 @@ export const consolePermissions = {
   "chat:reports:manage": "Assign and annotate chat reports",
   "chat:moderation:manage": "Action or dismiss chat reports",
   "chat:analytics:view": "View chat platform analytics",
+  "live:rooms:manage": "Monitor active Live rooms and force-end streams",
   "live:host-requests:manage": "Review and decide Live go-live requests",
   "live:catalog:manage": "Manage Live coin packages and gifts",
   "live:wallets:read": "View Live coin wallets",
@@ -33,7 +39,16 @@ export const consolePermissions = {
 
 export type ConsolePermission = keyof typeof consolePermissions;
 export type ConsoleAccess = { unrestricted: boolean; permissions: ConsolePermission[] };
-export type PublicEventisSettings = { displayName: string; supportEmail: string | null; announcement: string | null };
+export type PublicEventisSettings = {
+  displayName: string;
+  supportEmail: string | null;
+  announcement: string | null;
+  coinsEnabled?: boolean;
+  giftsEnabled?: boolean;
+  liveEnabled?: boolean;
+  storiesEnabled?: boolean;
+  maintenanceMode?: boolean;
+};
 export type EventisSettings = PublicEventisSettings & { revision: number };
 export type ConsoleRoles = {
   roles: { id: string; name: string; permissions: ConsolePermission[] }[];

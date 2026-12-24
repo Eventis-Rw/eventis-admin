@@ -25,9 +25,12 @@ import { cn } from "@/lib/utils";
 import { type ConsoleAccess, type ConsolePermission, type PublicEventisSettings } from "@/lib/eventis/console-settings";
 
 const eventisAccess: Record<string, ConsolePermission[]> = {
+  "/eventis/activity": ["activity:read", "audit:read"],
   "/eventis/users": ["users:read"],
   "/eventis/users/account-deletions": ["users:read"],
-  "/eventis/events": ["events:read"],
+  "/eventis/events": ["events:read", "events:manage"],
+  "/eventis/stories": ["stories:manage", "events:read"],
+  "/eventis/bookings": ["bookings:read", "bookings:manage"],
   "/eventis/plans": ["catalog:manage"],
   "/eventis/installments": ["users:read", "catalog:manage", "installments:manage"],
   "/eventis/manual-payments": ["subscriptions:activate"],
@@ -35,9 +38,11 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/automatic-payments": ["payments:subscriptions:manage"],
   "/eventis/payment-settings": ["payments:subscriptions:manage"],
   "/eventis/organisers": ["users:read", "organisers:verify", "promotions:manage", "subscriptions:activate"],
+  "/eventis/organisers/applications": ["organisers:verify", "subscriptions:activate"],
   "/eventis/moderation": ["reports:manage"],
   "/eventis/audit": ["audit:read"],
   "/eventis/chat": ["chat:view", "chat:groups:view", "chat:direct:view", "chat:reports:view"],
+  "/eventis/live": ["live:rooms:manage", "live:host-requests:manage", "settings:manage"],
   "/eventis/live/host-requests": ["live:host-requests:manage"],
   "/eventis/live/packages": ["live:catalog:manage"],
   "/eventis/live/gifts": ["live:catalog:manage"],
@@ -130,11 +135,11 @@ export function ConsoleShell({
               <BrandMark />
             )}
             <div className="leading-tight">
-              <p className="text-sm font-extrabold tracking-tight">
-                {findLove ? "FIND LOVE" : "EVENTIS"}
+              <p className="text-base font-bold tracking-tight">
+                {findLove ? "find love" : "eventis"}
               </p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Admin
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Console
               </p>
             </div>
           </div>
@@ -208,21 +213,11 @@ export function ConsoleShell({
           })}
         </nav>
 
-        <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-          {mock ? (
-            <>
-              <span className="font-semibold text-foreground">
-                Sample data.
-              </span>{" "}
-              Nothing here is connected to the API yet.
-            </>
-          ) : (
-            <>
-              <span className="font-semibold text-foreground">API</span> marks
-              areas the backend does not expose yet.
-            </>
-          )}
-        </p>
+        {mock ? (
+          <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-warning">
+            <span className="font-semibold">Sample mode:</span> connect the Eventis API for live data.
+          </p>
+        ) : null}
       </aside>
 
       <div className="flex min-w-0 flex-col">

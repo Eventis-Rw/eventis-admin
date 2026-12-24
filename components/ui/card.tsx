@@ -25,11 +25,11 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-5">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4">
       <div className="min-w-0 flex-1 basis-56">
         <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
         {description ? (
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {description}
           </p>
         ) : null}

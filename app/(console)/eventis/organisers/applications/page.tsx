@@ -29,6 +29,23 @@ type Application = {
   } | null;
 };
 
+function formatPlanSnapshot(plan: unknown): string {
+  if (!plan || typeof plan !== "object") return "Organiser plan";
+  const record = plan as Record<string, unknown>;
+  const name = typeof record.name === "string" ? record.name : typeof record.code === "string" ? record.code : "Plan";
+  const interval = typeof record.interval === "string" ? record.interval.replace(/_/g, " ") : "";
+  return interval ? `${name} (${interval})` : name;
+}
+
+function formatMethodSnapshot(method: unknown): string {
+  if (!method || typeof method !== "object") return "Manual payment";
+  const record = method as Record<string, unknown>;
+  const provider = typeof record.provider === "string" ? record.provider.replace(/_/g, " ") : "Mobile Money";
+  const phone = typeof record.phoneNumber === "string" ? record.phoneNumber : "";
+  const account = typeof record.accountName === "string" ? record.accountName : "";
+  return [provider, account, phone].filter(Boolean).join(" · ");
+}
+
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const [{ token }, query] = await Promise.all([requireAdmin(), searchParams]);
   const number = Number(query.page);
@@ -57,7 +74,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     <p>Payment: {row.payment.reference} · {row.payment.status} · {row.payment.currency} {row.payment.amountMinor}</p>
                     <p>Verified: {row.payment.reviewedAt || "Not verified"}</p>
                     <p>Provider transaction: {row.payment.verifiedTransactionId || "Not recorded"}</p>
-                    <p>Plan: {JSON.stringify(row.payment.plan)} · Method: {JSON.stringify(row.payment.paymentMethod)}</p>
+                    <p>Plan: {formatPlanSnapshot(row.payment.plan)} · Method: {formatMethodSnapshot(row.payment.paymentMethod)}</p>
                     <a href={`/api/manual-payments/${encodeURIComponent(row.payment.id)}/receipt`} target="_blank" rel="noreferrer" className="text-primary underline">View receipt</a>
                   </div>
                 ) : row.automaticPayment ? (

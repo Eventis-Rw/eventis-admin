@@ -2,112 +2,116 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Eventis Admin Design Tokens
+ * Directly aligned with Eventis Mobile (Obsidian + Eventis Gold #F5B82E,
+ * and Find Love Midnight Obsidian + Vivid Rose #FF1F6B) using Inter.
+ */
 :root {
   color-scheme: light;
-  --background: #f6f8fc;
-  --foreground: #17243b;
+  --background: #f7f7f8;
+  --foreground: #111114;
   --card: #ffffff;
-  --card-foreground: #17243b;
-  --surface: #f6f8fc;
-  --primary: #0284c7;
+  --card-foreground: #111114;
+  --surface: #f1f1f4;
+  --primary: #d97706;
   --primary-foreground: #ffffff;
-  --accent: #38bdf8;
-  --muted: #edf2f8;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
+  --accent: #f5b82e;
+  --muted: #ececf0;
+  --muted-foreground: #5c5e66;
+  --border: #e3e3e8;
   --input: #ffffff;
-  --ring: rgba(2, 132, 199, 0.35);
-  --success: #16a34a;
-  --success-soft: rgba(34, 197, 94, 0.14);
+  --ring: rgba(245, 184, 46, 0.4);
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.12);
   --warning: #b45309;
-  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-soft: rgba(245, 184, 46, 0.18);
   --destructive: #dc2626;
-  --destructive-soft: rgba(239, 68, 68, 0.12);
-  --info-soft: rgba(2, 132, 199, 0.12);
-  --primary-soft: rgba(2, 132, 199, 0.12);
-  --overlay: rgba(8, 12, 28, 0.45);
-  --shadow:
-    0 1px 3px rgba(15, 23, 42, 0.035), 0 6px 20px rgba(15, 23, 42, 0.025);
+  --destructive-soft: rgba(220, 38, 38, 0.11);
+  --info-soft: rgba(245, 184, 46, 0.14);
+  --primary-soft: rgba(245, 184, 46, 0.16);
+  --overlay: rgba(8, 8, 10, 0.55);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0b1120;
-  --foreground: #e8eef8;
-  --card: #121d30;
-  --card-foreground: #e8eef8;
-  --surface: #0f192a;
-  --primary: #00a3ff;
-  --primary-foreground: #04101f;
-  --accent: #38bdf8;
-  --muted: rgba(255, 255, 255, 0.08);
-  --muted-foreground: #a2b1c8;
-  --border: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.06);
-  --ring: rgba(0, 163, 255, 0.45);
+  --background: #08080a;
+  --foreground: #ffffff;
+  --card: #141417;
+  --card-foreground: #ffffff;
+  --surface: #101013;
+  --primary: #f5b82e;
+  --primary-foreground: #141108;
+  --accent: #fde047;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #9ca3af;
+  --border: #242429;
+  --input: #1a1a1f;
+  --ring: rgba(245, 184, 46, 0.45);
   --success: #3ddc97;
-  --success-soft: rgba(61, 220, 151, 0.14);
-  --warning: #ffb020;
-  --warning-soft: rgba(255, 176, 32, 0.14);
+  --success-soft: rgba(61, 220, 151, 0.13);
+  --warning: #f5b82e;
+  --warning-soft: rgba(245, 184, 46, 0.14);
   --destructive: #ff5d6c;
   --destructive-soft: rgba(255, 93, 108, 0.14);
-  --info-soft: rgba(0, 163, 255, 0.16);
-  --primary-soft: rgba(0, 163, 255, 0.16);
-  --overlay: rgba(4, 6, 16, 0.65);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --info-soft: rgba(245, 184, 46, 0.13);
+  --primary-soft: rgba(245, 184, 46, 0.14);
+  --overlay: rgba(0, 0, 0, 0.72);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .find-love {
-  --background: #f4f7ff;
-  --foreground: #10162c;
+  --background: #f8f6f8;
+  --foreground: #121016;
   --card: #ffffff;
-  --card-foreground: #10162c;
-  --surface: #f4f7ff;
-  --primary: #f0599a;
-  --primary-foreground: #10060d;
-  --accent: #f0599a;
-  --muted: #eef2f7;
-  --muted-foreground: #475569;
-  --border: #cbd5e1;
+  --card-foreground: #121016;
+  --surface: #f2eef2;
+  --primary: #e11d60;
+  --primary-foreground: #ffffff;
+  --accent: #ff5c93;
+  --muted: #ede8ee;
+  --muted-foreground: #5e5966;
+  --border: #e2dce4;
   --input: #ffffff;
-  --ring: rgba(240, 89, 154, 0.35);
+  --ring: rgba(255, 31, 107, 0.35);
   --success: #15803d;
   --success-soft: rgba(21, 128, 61, 0.12);
   --warning: #b45309;
   --warning-soft: rgba(180, 83, 9, 0.14);
-  --destructive: #b91c1c;
-  --destructive-soft: rgba(185, 28, 28, 0.12);
-  --info-soft: rgba(240, 89, 154, 0.12);
-  --primary-soft: #fce7f3;
-  --overlay: rgba(16, 22, 44, 0.45);
-  --shadow: 0 1px 2px rgba(16, 22, 44, 0.04), 0 8px 24px rgba(16, 22, 44, 0.05);
+  --destructive: #dc2626;
+  --destructive-soft: rgba(220, 38, 38, 0.12);
+  --info-soft: rgba(255, 31, 107, 0.12);
+  --primary-soft: rgba(255, 31, 107, 0.12);
+  --overlay: rgba(7, 7, 11, 0.55);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .dark.find-love,
 .dark .find-love {
-  --background: #10162c;
-  --foreground: #f4f7ff;
-  --card: #171e38;
-  --card-foreground: #f4f7ff;
-  --surface: #141a32;
-  --primary: #f0599a;
-  --primary-foreground: #10060d;
-  --accent: #f0599a;
-  --muted: rgba(255, 255, 255, 0.08);
-  --muted-foreground: #cbd5e1;
-  --border: rgba(203, 213, 225, 0.18);
-  --input: rgba(255, 255, 255, 0.06);
-  --ring: rgba(240, 89, 154, 0.45);
-  --success: #4ade80;
-  --success-soft: rgba(21, 128, 61, 0.22);
-  --warning: #fbbf24;
-  --warning-soft: rgba(180, 83, 9, 0.22);
-  --destructive: #f87171;
-  --destructive-soft: rgba(185, 28, 28, 0.22);
-  --info-soft: rgba(240, 89, 154, 0.16);
-  --primary-soft: rgba(240, 89, 154, 0.18);
-  --overlay: rgba(4, 6, 16, 0.65);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --background: #07070b;
+  --foreground: #ffffff;
+  --card: #14151b;
+  --card-foreground: #ffffff;
+  --surface: #101117;
+  --primary: #ff1f6b;
+  --primary-foreground: #ffffff;
+  --accent: #ff5c93;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #9ca3b2;
+  --border: #252630;
+  --input: #1a1b24;
+  --ring: rgba(255, 31, 107, 0.45);
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --destructive: #ff4d6d;
+  --destructive-soft: rgba(255, 77, 109, 0.15);
+  --info-soft: rgba(255, 31, 107, 0.14);
+  --primary-soft: rgba(255, 31, 107, 0.16);
+  --overlay: rgba(5, 5, 10, 0.76);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .find-love {
@@ -177,7 +181,7 @@ body {
     "Segoe UI",
     sans-serif;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.55;
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
@@ -185,6 +189,7 @@ body {
 h1,
 h2,
 h3 {
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -200,7 +205,6 @@ textarea {
   font: inherit;
 }
 
-/* Native dropdown menus need opaque theme colors, unlike the translucent input. */
 select option,
 select optgroup {
   background-color: var(--card);

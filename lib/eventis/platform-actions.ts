@@ -1,0 +1,221 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { apiFetch, toResult } from "@/lib/api";
+import { USE_MOCK_DATA } from "@/lib/config";
+import type { EventisSettings } from "@/lib/eventis/console-settings";
+import type { AdminEventComment } from "@/lib/eventis/platform-data";
+import { requireAdmin } from "@/lib/session";
+
+export type ActionResult<T = undefined> =
+  | { ok: true; message: string; data?: T }
+  | { ok: false; message: string };
+
+async function mutate(
+  path: string,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  body: unknown,
+  pathsToRevalidate: string[],
+  successMessage: string,
+): Promise<ActionResult> {
+  const { token } = await requireAdmin();
+  if (USE_MOCK_DATA) {
+    return { ok: false, message: "Switch to API mode to perform this action." };
+  }
+  const result = await toResult(() => apiFetch(path, { token, method, body }));
+  if (!result.ok) return { ok: false, message: result.error };
+  for (const p of pathsToRevalidate) revalidatePath(p);
+  return { ok: true, message: successMessage };
+}
+
+export async function updateUserRoleAction(
+  userId: string,
+  payload: {
+    accountType?: "CUSTOMER" | "POSTER" | "LOVE";
+    posterKind?: "INDIVIDUAL" | "BUSINESS";
+    role?: "CUSTOMER" | "ADMIN";
+  },
+): Promise<ActionResult> {
+  return mutate(
+    `/admin/users/${encodeURIComponent(userId)}/role`,
+    "PATCH",
+    payload,
+    ["/eventis/users", `/eventis/users/${userId}`, "/eventis/organisers", "/eventis"],
+    "Account role updated.",
+  );
+}
+
+export async function revokeUserSessionsAction(userId: string): Promise<ActionResult> {
+  return mutate(
+    `/admin/users/${encodeURIComponent(userId)}/revoke-sessions`,
+    "POST",
+    undefined,
+    [`/eventis/users/${userId}`, "/eventis/audit"],
+    "All active sessions for this user have been signed out.",
+  );
+}
+
+export async function setOrganisationVerificationAction(
+  orgId: string,
+  verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED",
+  reason?: string,
+): Promise<ActionResult> {
+  return mutate(
+    `/admin/organisations/${encodeURIComponent(orgId)}/verification`,
+    "PATCH",
+    { verificationStatus, ...(reason ? { reason } : {}) },
+    ["/eventis/organisers", "/eventis/users", "/eventis/audit"],
+    verificationStatus === "VERIFIED"
+      ? "Organisation verified with Eventis badge."
+      : `Verification status updated to ${verificationStatus.toLowerCase()}.`,
+  );
+}
+
+export async function updateEventStatusAction(
+  eventId: string,
+  status: "draft" | "published" | "paused" | "cancelled",
+  reason: string,
+): Promise<ActionResult> {
+  const trimmed = reason.trim();
+  if (!trimmed) return { ok: false, message: "Enter a reason for this status change." };
+  return mutate(
+    `/admin/events/${encodeURIComponent(eventId)}/status`,
+    "PATCH",
+    { status, reason: trimmed },
+    ["/eventis/events", "/eventis", "/eventis/activity", "/eventis/audit"],
+    `Event status changed to ${status}.`,
+  );
+}
+
+export async function deleteEventAction(
+  eventId: string,
+  reason: string,
+): Promise<ActionResult> {
+  const trimmed = reason.trim();
+  if (!trimmed) return { ok: false, message: "Enter a reason before removing this event." };
+  return mutate(
+    `/admin/events/${encodeURIComponent(eventId)}`,
+    "DELETE",
+    { reason: trimmed },
+    ["/eventis/events", "/eventis", "/eventis/activity", "/eventis/audit"],
+    "Event permanently removed.",
+  );
+}
+
+export async function fetchEventCommentsAction(
+  eventId: string,
+): Promise<ActionResult<AdminEventComment[]>> {
+  const { token } = await requireAdmin();
+  if (USE_MOCK_DATA) return { ok: true, message: "Loaded", data: [] };
+  const result = await toResult(
+    async () =>
+      (
+        await apiFetch<{ items: AdminEventComment[] }>(
+          `/admin/events/${encodeURIComponent(eventId)}/comments`,
+          { token },
+        )
+      ).items,
+  );
+  if (!result.ok) return { ok: false, message: result.error };
+  return { ok: true, message: "Loaded", data: result.data };
+}
+
+export async function deleteEventCommentAction(
+  eventId: string,
+  commentId: string,
+  reason: string,
+): Promise<ActionResult> {
+  return mutate(
+    `/admin/events/${encodeURIComponent(eventId)}/comments/${encodeURIComponent(commentId)}`,
+    "DELETE",
+    { reason: reason.trim() || "Removed by moderator" },
+    ["/eventis/events", "/eventis/audit"],
+    "Comment removed.",
+  );
+}
+
+export async function refundBookingAction(
+  orderId: string,
+  reason: string,
+): Promise<ActionResult> {
+  const trimmed = reason.trim();
+  if (!trimmed) return { ok: false, message: "Enter a reason for cancelling/refunding this order." };
+  return mutate(
+    `/admin/bookings/${encodeURIComponent(orderId)}/refund`,
+    "POST",
+    { reason: trimmed },
+    ["/eventis/bookings", "/eventis", "/eventis/activity", "/eventis/audit"],
+    "Order updated and linked ticket passes cancelled.",
+  );
+}
+
+export async function deleteStoryAction(
+  storyId: string,
+  reason: string,
+): Promise<ActionResult> {
+  const trimmed = reason.trim();
+  if (!trimmed) return { ok: false, message: "Enter a reason for removing this story." };
+  return mutate(
+    `/admin/stories/${encodeURIComponent(storyId)}`,
+    "DELETE",
+    { reason: trimmed },
+    ["/eventis/stories", "/eventis/activity", "/eventis/audit"],
+    "Story removed.",
+  );
+}
+
+export async function forceEndLiveRoomAction(
+  roomId: string,
+  reason: string,
+): Promise<ActionResult> {
+  const trimmed = reason.trim() || "Ended by administrator";
+  return mutate(
+    `/admin/live/rooms/${encodeURIComponent(roomId)}`,
+    "DELETE",
+    { reason: trimmed },
+    ["/eventis/live", "/eventis/activity", "/eventis/audit"],
+    "Live room ended immediately.",
+  );
+}
+
+export async function updateLiveFeatureFlagsAction(flags: {
+  coinsEnabled?: boolean;
+  giftsEnabled?: boolean;
+  liveEnabled?: boolean;
+  storiesEnabled?: boolean;
+  maintenanceMode?: boolean;
+}): Promise<ActionResult> {
+  const { token } = await requireAdmin();
+  if (USE_MOCK_DATA) {
+    return { ok: false, message: "Switch to API mode to update platform switches." };
+  }
+  const current = await toResult(() =>
+    apiFetch<EventisSettings>("/admin/eventis/settings", { token }),
+  );
+  if (!current.ok) return { ok: false, message: current.error };
+
+  const body = {
+    displayName: current.data.displayName,
+    supportEmail: current.data.supportEmail,
+    announcement: current.data.announcement,
+    coinsEnabled: flags.coinsEnabled ?? current.data.coinsEnabled ?? false,
+    giftsEnabled: flags.giftsEnabled ?? current.data.giftsEnabled ?? false,
+    liveEnabled: flags.liveEnabled ?? current.data.liveEnabled ?? true,
+    storiesEnabled: flags.storiesEnabled ?? current.data.storiesEnabled ?? true,
+    maintenanceMode: flags.maintenanceMode ?? current.data.maintenanceMode ?? false,
+    revision: current.data.revision,
+  };
+  const saved = await toResult(() =>
+    apiFetch<EventisSettings>("/admin/eventis/settings", {
+      token,
+      method: "PUT",
+      body,
+    }),
+  );
+  if (!saved.ok) return { ok: false, message: saved.error };
+  revalidatePath("/eventis/live");
+  revalidatePath("/eventis/settings");
+  revalidatePath("/eventis", "layout");
+  return { ok: true, message: "Platform feature switches saved." };
+}
