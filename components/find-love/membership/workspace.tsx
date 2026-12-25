@@ -309,21 +309,22 @@ export function MembershipWorkspace({
           </div>
           <Card>
             <CardHeader
-              title="How access works"
-              description="Active account + verified adult + active membership with a valid expiry. Both tiers are paid."
+              title="How Public & Private VIP work"
+              description="Active account + verified adult + active paid membership. Both tiers are paid."
             />
             <div className="space-y-3 p-5 text-sm leading-relaxed text-muted-foreground">
               <p>
-                Public members can initiate connections with Public members.
-                Private members can initiate with both tiers. Both profiles
-                remain discoverable; receiving a Private request does not force
-                a Public member to upgrade.
+                <strong className="text-foreground">Public accounts</strong> pay
+                the lower tier fee, discover and connect with Public members
+                only, use basic filters and text/photo chat, and carry the Rose
+                verified seal.
               </p>
               <p>
-                Connection settings apply to new memberships. A current member’s
-                saved permissions are shown in their profile. The rules checker
-                uses the saved terms and checks country, verification and
-                expiry.
+                <strong className="text-foreground">Private VIP accounts</strong>{" "}
+                pay the premium tier fee, stay hidden from Public discovery,
+                discover both tiers with Private priority, unlock advanced
+                filters, voice/video calls, voice notes, 6-digit passcode lock,
+                and carry the Gold verified seal.
               </p>
               <div className="flex flex-wrap gap-4 pt-2">
                 <Link

@@ -12,6 +12,7 @@ import {
   accessReason,
   activeMembership,
   dateLabel,
+  memberTier,
   money,
 } from "@/lib/find-love/membership-demo";
 import {
@@ -19,6 +20,8 @@ import {
   Field,
   Reason,
   Status,
+  TierBadge,
+  VerifiedTierIcon,
   PlanSelect,
   Empty,
   formString,
@@ -28,6 +31,7 @@ export function Members({
   state,
   now,
   mutate,
+  live,
   memberId,
 }: ViewProps & { memberId?: string }) {
   const [search, setSearch] = useState(""),
@@ -35,16 +39,33 @@ export function Members({
     [access, setAccess] = useState("all");
   const [selected, setSelected] = useState<Member | null>(null),
     [action, setAction] = useState<Action>("grant");
-  const members = state.members.filter(
-    (m) =>
+
+  const publicCount = state.members.filter(
+    (m) => memberTier(m) === "public",
+  ).length;
+  const privateCount = state.members.filter(
+    (m) => memberTier(m) === "private",
+  ).length;
+  const awaitingPaymentCount = state.members.filter(
+    (m) => !activeMembership(m, now),
+  ).length;
+
+  const members = state.members.filter((m) => {
+    const mTier = memberTier(m);
+    const hasActivePlan = activeMembership(m, now);
+    return (
       (!memberId || memberId === m.id) &&
       `${m.name} ${m.id} ${m.username}`
         .toLowerCase()
         .includes(search.toLowerCase()) &&
-      (tier === "all" || m.membership?.tier === tier) &&
+      (tier === "all" || mTier === tier) &&
       (access === "all" ||
-        (accessReason(m, now) === "Access enabled") === (access === "enabled")),
-  );
+        (access === "awaiting_payment"
+          ? !hasActivePlan
+          : (accessReason(m, now) === "Access enabled") ===
+            (access === "enabled")))
+    );
+  });
   function open(m: Member) {
     setSelected(m);
     setAction("grant");
@@ -66,8 +87,63 @@ export function Members({
               ? (members[0]?.name ?? "Member not found")
               : "Memberships & account access"
           }
-          description="Expiry, verification and account status jointly determine access. Grants and extensions do not count as collected payments."
+          description="Track both Public and Private VIP accounts from signup through payment, verification, and expiry."
         />
+        {!memberId && (
+          <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3.5">
+            {[
+              {
+                key: "all",
+                label: `All members (${state.members.length})`,
+                active: tier === "all" && access === "all",
+                onClick: () => {
+                  setTier("all");
+                  setAccess("all");
+                },
+              },
+              {
+                key: "public",
+                label: `Public (${publicCount})`,
+                active: tier === "public",
+                onClick: () => {
+                  setTier("public");
+                  setAccess("all");
+                },
+              },
+              {
+                key: "private",
+                label: `Private VIP (${privateCount})`,
+                active: tier === "private",
+                onClick: () => {
+                  setTier("private");
+                  setAccess("all");
+                },
+              },
+              {
+                key: "unpaid",
+                label: `Awaiting payment (${awaitingPaymentCount})`,
+                active: access === "awaiting_payment",
+                onClick: () => {
+                  setTier("all");
+                  setAccess("awaiting_payment");
+                },
+              },
+            ].map((pill) => (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={pill.onClick}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  pill.active
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid gap-3 p-5 sm:grid-cols-3">
           <SearchInput
             aria-label="Search members"
@@ -81,8 +157,8 @@ export function Members({
             onChange={(e) => setTier(e.target.value)}
           >
             <option value="all">All tiers</option>
-            <option value="public">Public</option>
-            <option value="private">Private</option>
+            <option value="public">Public accounts</option>
+            <option value="private">Private VIP accounts</option>
           </Select>
           <Select
             aria-label="Filter access"
@@ -92,13 +168,14 @@ export function Members({
             <option value="all">All access states</option>
             <option value="enabled">Access enabled</option>
             <option value="blocked">Access blocked</option>
+            <option value="awaiting_payment">Awaiting / expired payment</option>
           </Select>
         </div>
         <Table>
           <thead>
             <tr>
               <Th>Member</Th>
-              <Th>Membership</Th>
+              <Th>Account tier & plan</Th>
               <Th>Expiry</Th>
               <Th>Verification / account</Th>
               <Th>Access</Th>
@@ -106,52 +183,60 @@ export function Members({
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => (
-              <tr key={m.id}>
-                <Td>
-                  <Link
-                    href={`/find-love/users/${m.id}`}
-                    className="font-semibold text-primary hover:underline"
-                  >
-                    {m.name}
-                  </Link>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {m.id} · {m.country}
-                  </p>
-                </Td>
-                <Td>
-                  <span className="capitalize">
-                    {m.membership?.tier ?? "No plan"}
-                  </span>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {m.membership
-                      ? m.membership.status === "revoked"
-                        ? "Revoked"
-                        : activeMembership(m, now)
-                          ? "Active"
-                          : "Expired"
-                      : "Awaiting purchase"}
-                  </p>
-                </Td>
-                <Td>
-                  {m.membership ? dateLabel(m.membership.expiresAt) : "—"}
-                </Td>
-                <Td>
-                  <div className="flex flex-wrap gap-2">
-                    <Status value={m.verification} />
-                    <Status value={m.account} />
-                  </div>
-                </Td>
-                <Td>
-                  <Status value={accessReason(m, now)} />
-                </Td>
-                <Td>
-                  <Button variant="secondary" size="sm" onClick={() => open(m)}>
-                    Manage access
-                  </Button>
-                </Td>
-              </tr>
-            ))}
+            {members.map((m) => {
+              const mTier = memberTier(m);
+              return (
+                <tr key={m.id}>
+                  <Td>
+                    <Link
+                      href={`/find-love/users/${m.id}`}
+                      className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
+                    >
+                      <span>{m.name}</span>
+                      {m.verification === "verified" ? (
+                        <VerifiedTierIcon tier={mTier} />
+                      ) : null}
+                    </Link>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      @{m.username} · {m.country || "—"}
+                    </p>
+                  </Td>
+                  <Td>
+                    <TierBadge tier={mTier} />
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {m.membership
+                        ? m.membership.status === "revoked"
+                          ? "Revoked"
+                          : activeMembership(m, now)
+                            ? `Active · ${money(m.membership.price)}`
+                            : "Expired"
+                        : "Awaiting payment"}
+                    </p>
+                  </Td>
+                  <Td>
+                    {m.membership ? dateLabel(m.membership.expiresAt) : "—"}
+                  </Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-2">
+                      <Status value={m.verification} />
+                      <Status value={m.account} />
+                    </div>
+                  </Td>
+                  <Td>
+                    <Status value={accessReason(m, now)} />
+                  </Td>
+                  <Td>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => open(m)}
+                    >
+                      Manage access
+                    </Button>
+                  </Td>
+                </tr>
+              );
+            })}
           </tbody>
         </Table>
         {!members.length && <Empty />}
@@ -180,7 +265,11 @@ export function Members({
         open={!!selected}
         onClose={() => setSelected(null)}
         title={`Manage ${selected?.name ?? "member"}`}
-        description="Every change requires a reason and is saved to the demo audit log."
+        description={
+          live
+            ? "Every change requires a reason and is recorded in the audit log."
+            : "Every change requires a reason and is saved to the demo audit log."
+        }
       >
         {selected && (
           <form

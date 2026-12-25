@@ -32,7 +32,10 @@ export default function RootLayout({
       <head>
         <InlineScript html={themeScript} />
       </head>
-      <body className="min-h-full bg-background font-sans text-foreground antialiased">
+      <body
+        className="min-h-full bg-background font-sans text-foreground antialiased"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

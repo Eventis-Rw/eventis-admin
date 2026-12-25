@@ -15,6 +15,7 @@ import {
   Field,
   Reason,
   Status,
+  TierBadge,
   MemberOptions,
   PlanSelect,
   Empty,
@@ -159,7 +160,21 @@ export function Payments({ state, mutate, live }: ViewProps) {
               .filter((p) => p.status === "success")
               .reduce((sum, p) => sum + p.amount, 0),
           )}{" "}
-          collected in this selection
+          collected (Public{" "}
+          {money(
+            payments
+              .filter((p) => p.status === "success" && p.plan.tier === "public")
+              .reduce((sum, p) => sum + p.amount, 0),
+          )}{" "}
+          · Private VIP{" "}
+          {money(
+            payments
+              .filter(
+                (p) => p.status === "success" && p.plan.tier === "private",
+              )
+              .reduce((sum, p) => sum + p.amount, 0),
+          )}
+          )
         </p>
         <Table>
           <thead>
@@ -188,8 +203,13 @@ export function Payments({ state, mutate, live }: ViewProps) {
                   </p>
                 </Td>
                 <Td>{names.get(p.memberId)}</Td>
-                <Td className="capitalize">
-                  {p.plan.tier} · {p.plan.period}
+                <Td>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TierBadge tier={p.plan.tier} />
+                    <span className="text-xs font-medium capitalize">
+                      {p.plan.period}
+                    </span>
+                  </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {p.plan.days} days
                   </p>

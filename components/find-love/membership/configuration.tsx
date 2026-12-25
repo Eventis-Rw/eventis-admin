@@ -7,7 +7,9 @@ import { Dialog } from "@/components/ui/overlay";
 import {
   type Plan,
   type Tier,
+  activeMembership,
   connectionDecision,
+  memberTier,
   money,
 } from "@/lib/find-love/membership-demo";
 import {
@@ -15,11 +17,12 @@ import {
   Field,
   Reason,
   Status,
+  TierBadge,
   MemberOptions,
   formString,
 } from "./shared";
 
-export function Plans({ state, mutate, live }: ViewProps) {
+export function Plans({ state, now, mutate, live }: ViewProps) {
   const [editing, setEditing] = useState<Plan | null>(null);
   return (
     <div className="space-y-6">
@@ -30,63 +33,90 @@ export function Plans({ state, mutate, live }: ViewProps) {
             : "Aligned with the mobile catalog."}
         </strong>{" "}
         {live
-          ? "These are the prices stored in the backend. "
+          ? "These are the live RWF prices stored in the backend for Public and Private VIP accounts. "
           : "These RWF prices are placeholders awaiting business approval. "}
-        Each purchase pays for the full period. Monthly means 30 days; yearly
-        means 365 days. Price and availability changes affect future checkouts.
+        Both tiers are paid. Monthly means 30 days; yearly means 365 days. Price
+        and availability changes affect future checkouts immediately.
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        {(["public", "private"] as const).map((tier) => (
-          <Card key={tier}>
-            <CardHeader
-              title={`${tier === "public" ? "Public" : "Private"} membership`}
-              description={
-                tier === "public"
-                  ? "Paid entry to FindLove. Default permissions allow initiating connections with Public members."
-                  : "Default permissions allow initiating connections with both tiers. Private profiles remain discoverable."
+        {(["public", "private"] as const).map((tier) => {
+          const tierMembers = state.members.filter(
+            (m) => memberTier(m) === tier,
+          );
+          const activeCount = tierMembers.filter((m) =>
+            activeMembership(m, now),
+          ).length;
+          return (
+            <Card
+              key={tier}
+              className={
+                tier === "private"
+                  ? "border-[#F5B82E]/35"
+                  : "border-[#FF1F6B]/25"
               }
-            />
-            <div className="divide-y divide-border">
-              {state.plans
-                .filter((p) => p.tier === tier)
-                .map((plan) => (
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-4 p-5"
-                    key={plan.id}
-                  >
-                    <div>
-                      <p className="text-sm font-semibold capitalize">
-                        {plan.period === "week"
-                          ? "Weekly"
-                          : plan.period === "month"
-                            ? "Monthly"
-                            : "Yearly"}{" "}
-                        <span className="ml-2 font-normal text-muted-foreground">
-                          {plan.days} days
-                        </span>
-                      </p>
-                      <p className="mt-1 text-xl font-semibold tabular-nums">
-                        {money(plan.price)}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {plan.id}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Status value={plan.active ? "active" : "disabled"} />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setEditing(plan)}
-                      >
-                        Edit plan
-                      </Button>
-                    </div>
+            >
+              <CardHeader
+                title={
+                  tier === "public"
+                    ? "Public membership (Paid standard)"
+                    : "Private VIP membership (Paid premium)"
+                }
+                description={
+                  tier === "public"
+                    ? "Lower fee · Discovers & connects with Public accounts only, basic filters, text/photo chat, Rose verified seal."
+                    : "Higher fee · Hidden from Public discovery, discovers everyone with priority, advanced filters, calls, voice notes, passcode lock & Gold verified seal."
+                }
+                action={
+                  <div className="flex flex-col items-end gap-1">
+                    <TierBadge tier={tier} />
+                    <span className="text-[11px] text-muted-foreground">
+                      {activeCount} active / {tierMembers.length} total
+                    </span>
                   </div>
-                ))}
-            </div>
-          </Card>
-        ))}
+                }
+              />
+              <div className="divide-y divide-border">
+                {state.plans
+                  .filter((p) => p.tier === tier)
+                  .map((plan) => (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-4 p-5"
+                      key={plan.id}
+                    >
+                      <div>
+                        <p className="text-sm font-semibold capitalize">
+                          {plan.period === "week"
+                            ? "Weekly"
+                            : plan.period === "month"
+                              ? "Monthly"
+                              : "Yearly"}{" "}
+                          <span className="ml-2 font-normal text-muted-foreground">
+                            {plan.days} days
+                          </span>
+                        </p>
+                        <p className="mt-1 text-xl font-semibold tabular-nums">
+                          {money(plan.price)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {plan.id}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Status value={plan.active ? "active" : "disabled"} />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditing(plan)}
+                        >
+                          Edit plan
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </Card>
+          );
+        })}
       </div>
       <Card className="p-5">
         <h2 className="font-semibold">
@@ -243,17 +273,19 @@ export function Rules({ state, now, mutate }: ViewProps) {
           </div>
         </Card>
         <Card className="space-y-3 p-5 text-sm leading-relaxed">
-          <h2 className="font-semibold">Fixed mobile rules</h2>
+          <h2 className="font-semibold">Public vs Private VIP rules</h2>
           <p>
-            Both tiers require payment. Public and Private profiles are
-            discoverable within the member’s country. A Private member can
-            request a Public member, who may accept.
+            Both tiers require an active paid membership. Public members only
+            discover and connect with other Public members (Private VIP profiles
+            are hidden from Public discovery). Private VIP members discover both
+            tiers with Private priority and can initiate connections with
+            everyone.
           </p>
           <p className="text-muted-foreground">
-            Before connecting, each person may send one text message of up to
-            200 characters. Accepted connections unlock unrestricted messaging.
-            No incognito, boosts, automatic renewal or installment billing is
-            configured here.
+            Private VIP unlocks advanced discovery filters, voice &amp; video
+            calls, voice notes, 6-digit passcode lock, and the Gold verified
+            seal. Public members receive the Rose verified seal, basic filters,
+            and text/photo chat.
           </p>
         </Card>
       </div>
