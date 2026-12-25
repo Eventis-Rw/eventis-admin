@@ -9,23 +9,29 @@ import {
   type Member,
   type Report,
   adult,
+  memberTier,
 } from "@/lib/find-love/membership-demo";
 import {
   type ViewProps,
   Field,
   Reason,
   Status,
+  TierBadge,
   Empty,
   formString,
 } from "./shared";
 export function Verification({ state, now, mutate, live }: ViewProps) {
   const [selected, setSelected] = useState<Member | null>(null),
     [filter, setFilter] = useState("pending"),
+    [tier, setTier] = useState("all"),
     [search, setSearch] = useState("");
   const members = state.members.filter(
     (m) =>
       (filter === "all" || m.verification === filter) &&
-      `${m.name} ${m.id}`.toLowerCase().includes(search.toLowerCase()),
+      (tier === "all" || memberTier(m) === tier) &&
+      `${m.name} ${m.id} ${m.username}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
   return (
     <>
@@ -51,10 +57,20 @@ export function Verification({ state, now, mutate, live }: ViewProps) {
             <option value="rejected">Rejected</option>
             <option value="resubmission_required">Resubmission required</option>
           </Select>
+          <Select
+            className="sm:w-48"
+            aria-label="Account tier"
+            value={tier}
+            onChange={(e) => setTier(e.target.value)}
+          >
+            <option value="all">All tiers</option>
+            <option value="public">Public accounts</option>
+            <option value="private">Private VIP</option>
+          </Select>
           <SearchInput
             className="flex-1"
             aria-label="Search verification"
-            placeholder="Member name or ID"
+            placeholder="Member name, username or ID"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -63,6 +79,7 @@ export function Verification({ state, now, mutate, live }: ViewProps) {
           <thead>
             <tr>
               <Th>Member</Th>
+              <Th>Account tier</Th>
               <Th>Document</Th>
               <Th>Age eligibility</Th>
               <Th>Decision</Th>
@@ -74,7 +91,12 @@ export function Verification({ state, now, mutate, live }: ViewProps) {
               <tr key={m.id}>
                 <Td>
                   {m.name}
-                  <p className="text-xs text-muted-foreground">{m.id}</p>
+                  <p className="text-xs text-muted-foreground">
+                    @{m.username} · {m.id}
+                  </p>
+                </Td>
+                <Td>
+                  <TierBadge tier={memberTier(m)} />
                 </Td>
                 <Td>{m.document}</Td>
                 <Td>{adult(m.dob, now) ? "18+" : "Under 18"}</Td>

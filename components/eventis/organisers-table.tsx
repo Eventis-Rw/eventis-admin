@@ -24,6 +24,13 @@ export interface OrganiserRow {
   published: number;
 }
 
+function resolveOrganisationKind(org: AdminOrganisationRow): "BUSINESS" | "INDIVIDUAL" {
+  const raw = org.businessType?.trim().toUpperCase();
+  if (raw === "INDIVIDUAL") return "INDIVIDUAL";
+  if (raw) return "BUSINESS";
+  return org.owner.posterKind === "BUSINESS" ? "BUSINESS" : "INDIVIDUAL";
+}
+
 export function OrganisersTable({
   rows: all,
   organisations,
@@ -48,8 +55,16 @@ export function OrganisersTable({
 
   const needle = query.trim().toLowerCase();
 
+  const orgBusinessCount = organisations.filter((org) => resolveOrganisationKind(org) === "BUSINESS").length;
+  const orgIndividualCount = organisations.length - orgBusinessCount;
+  const accountBusinessCount = all.filter(({ user }) => user.posterKind === "BUSINESS").length;
+  const accountIndividualCount = all.length - accountBusinessCount;
+
   const filteredOrgs = organisations.filter((org) => {
     if (status !== "all" && org.verificationStatus !== status) return false;
+    const orgKind = resolveOrganisationKind(org);
+    if (kindFilter === "INDIVIDUAL" && orgKind !== "INDIVIDUAL") return false;
+    if (kindFilter === "BUSINESS" && orgKind !== "BUSINESS") return false;
     if (!needle) return true;
     return [org.name, org.location, org.owner.name, org.owner.email, org.owner.phone].some((v) =>
       v?.toLowerCase().includes(needle),
@@ -58,8 +73,8 @@ export function OrganisersTable({
 
   const filteredAccounts = all.filter(({ user }) => {
     if (status !== "all" && user.status !== status) return false;
-    if (kindFilter === "INDIVIDUAL" && user.posterKind !== "INDIVIDUAL") return false;
-    if (kindFilter === "BUSINESS" && user.posterKind === "INDIVIDUAL") return false;
+    if (kindFilter === "INDIVIDUAL" && user.posterKind === "BUSINESS") return false;
+    if (kindFilter === "BUSINESS" && user.posterKind !== "BUSINESS") return false;
     if (!needle) return true;
     return [user.organizationName, fullName(user), user.phone, user.email].some((value) =>
       value?.toLowerCase().includes(needle),
@@ -127,7 +142,7 @@ export function OrganisersTable({
 
       {tab === "organisations" ? (
         <Card>
-          <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_200px]">
+          <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_190px_190px]">
             <SearchInput
               aria-label="Search organisations"
               placeholder="Search organisation name, owner, location…"
@@ -137,6 +152,18 @@ export function OrganisersTable({
                 setPage(1);
               }}
             />
+            <Select
+              aria-label="Filter by host type"
+              value={kindFilter}
+              onChange={(e) => {
+                setKindFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All types ({organisations.length})</option>
+              <option value="BUSINESS">Organisations ({orgBusinessCount})</option>
+              <option value="INDIVIDUAL">Individual Hosts ({orgIndividualCount})</option>
+            </Select>
             <Select
               aria-label="Filter by verification"
               value={status}
@@ -156,13 +183,14 @@ export function OrganisersTable({
           {orgRows.length === 0 ? (
             <EmptyState
               title="No organisations found"
-              description="Organisations created by business organisers appear here."
+              description="Organiser workspaces created by organisations and individual hosts appear here."
             />
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <Th>Organisation</Th>
+                  <Th>Workspace</Th>
+                  <Th>Type</Th>
                   <Th>Owner</Th>
                   <Th>Activity</Th>
                   <Th>Verification</Th>
@@ -172,6 +200,7 @@ export function OrganisersTable({
               <tbody>
                 {orgRows.map((org) => {
                   const verified = org.verificationStatus === "VERIFIED";
+                  const orgKind = resolveOrganisationKind(org);
                   return (
                     <tr key={org.id}>
                       <Td>
@@ -188,6 +217,11 @@ export function OrganisersTable({
                             </p>
                           </div>
                         </div>
+                      </Td>
+                      <Td>
+                        <Badge tone={orgKind === "BUSINESS" ? "info" : "warning"}>
+                          {orgKind === "BUSINESS" ? "Organisation" : "Individual Host"}
+                        </Badge>
                       </Td>
                       <Td>
                         <Link
@@ -230,7 +264,7 @@ export function OrganisersTable({
         </Card>
       ) : (
         <Card>
-          <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_180px_180px]">
+          <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_210px_180px]">
             <SearchInput
               aria-label="Search organisers"
               placeholder="Search host, organisation, phone, email…"
@@ -248,9 +282,9 @@ export function OrganisersTable({
                 setPage(1);
               }}
             >
-              <option value="all">All host types</option>
-              <option value="INDIVIDUAL">Individual Hosts</option>
-              <option value="BUSINESS">Business Organisers</option>
+              <option value="all">All host types ({all.length})</option>
+              <option value="BUSINESS">Organisations ({accountBusinessCount})</option>
+              <option value="INDIVIDUAL">Individual Hosts ({accountIndividualCount})</option>
             </Select>
             <Select
               aria-label="Filter by status"
@@ -312,8 +346,8 @@ export function OrganisersTable({
                       </div>
                     </Td>
                     <Td>
-                      <Badge tone={user.posterKind === "INDIVIDUAL" ? "warning" : "info"}>
-                        {user.posterKind === "INDIVIDUAL" ? "Individual Host" : "Business"}
+                      <Badge tone={user.posterKind === "BUSINESS" ? "info" : "warning"}>
+                        {user.posterKind === "BUSINESS" ? "Organisation" : "Individual Host"}
                       </Badge>
                     </Td>
                     <Td>
@@ -356,8 +390,8 @@ export function OrganisersTable({
           <div className="space-y-5">
             <div className="flex flex-wrap gap-2">
               <StatusBadge status={selected.user.status} />
-              <Badge tone="info">
-                {selected.user.posterKind === "INDIVIDUAL" ? "Individual Host" : "Business Organiser"}
+              <Badge tone={selected.user.posterKind === "BUSINESS" ? "info" : "warning"}>
+                {selected.user.posterKind === "BUSINESS" ? "Organisation" : "Individual Host"}
               </Badge>
             </div>
             <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-3 text-sm">

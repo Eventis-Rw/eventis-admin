@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
-import { BrandMark } from "@/components/layout/brand-mark";
 import { isAdmin } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Login" };
 
 const NOTICES: Record<string, string> = {
   forbidden: "This account does not have administrator access.",
@@ -23,33 +22,48 @@ export default async function LoginPage({
   if (session && isAdmin(session.user)) redirect("/eventis");
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-[380px]">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="h-10 w-10" />
-            <span className="text-2xl font-bold tracking-tight text-foreground">
-              eventis
-            </span>
-          </div>
-          <p className="mt-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Admin Console
-          </p>
-        </div>
+    <main className="relative flex min-h-screen w-full items-center overflow-hidden bg-black">
+      {/* Full-bleed 3D liquid-glass wave backdrop */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 select-none"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/login-wave.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center opacity-95"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+      </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
-          <div className="mb-5">
-            <h1 className="text-lg font-semibold text-foreground">Sign in</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Enter your administrator credentials to manage Eventis.
+      {/* Full-screen split editorial + glassmorphic login layout */}
+      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-[1280px] grid-cols-1 lg:grid-cols-[1.08fr_0.92fr]">
+        {/* Left column: centered welcome copy */}
+        <div className="flex flex-col items-center justify-center p-8 text-center sm:p-12 lg:p-16">
+          <div className="max-w-[400px]">
+            <h1 className="text-4xl font-extrabold tracking-[0.04em] text-white sm:text-5xl lg:text-6xl">
+              WELCOME !
+            </h1>
+            <p className="mt-4 text-sm leading-relaxed text-[#9499a8] sm:text-base">
+              Control events, memberships, and payments in one place.
             </p>
           </div>
-          <LoginForm next={next} notice={error ? NOTICES[error] : undefined} />
         </div>
 
-        <p className="mt-5 text-center text-xs text-muted-foreground">
-          Restricted to authorised Eventis administrators.
-        </p>
+        {/* Right column: floating frosted glass login card */}
+        <div className="flex items-center justify-center p-6 pt-0 sm:p-12 sm:pt-0 lg:p-16">
+          <div className="w-full max-w-[400px] rounded-[24px] border border-white/[0.09] bg-[#090a0e]/55 px-7 py-10 shadow-[0_28px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl sm:px-10 sm:py-12">
+            <h2 className="mb-8 text-center text-2xl font-semibold tracking-tight text-white">
+              Login
+            </h2>
+
+            <LoginForm
+              next={next}
+              notice={error ? NOTICES[error] : undefined}
+            />
+          </div>
+        </div>
       </div>
     </main>
   );

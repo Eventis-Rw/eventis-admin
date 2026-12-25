@@ -10,9 +10,12 @@ import { apiFetch, toResult } from "@/lib/api";
 import { recheckApplicationPayment, reviewApplication } from "@/lib/eventis/console-actions";
 import { requireAdmin } from "@/lib/session";
 
+type PosterKind = "INDIVIDUAL" | "BUSINESS";
+
 type Application = {
   id: string;
   status: "PENDING_PAYMENT" | "IN_REVIEW" | "APPROVED" | "REJECTED";
+  posterKind?: PosterKind;
   name: string;
   description: string;
   activities: string;
@@ -20,7 +23,13 @@ type Application = {
   website: string | null;
   submittedAt: string | null;
   rejectionReason: string | null;
-  user: { displayName: string | null; email: string | null; phone: string | null } | null;
+  user: {
+    id?: string;
+    displayName: string | null;
+    email: string | null;
+    phone: string | null;
+    posterKind?: PosterKind;
+  } | null;
   payment: { id: string; reference: string; status: string; amountMinor: string; currency: string; plan: unknown; paymentMethod: unknown; reviewedAt: string | null; verifiedTransactionId: string | null } | null;
   automaticPayment: {
     id: string; reference: string; status: string; amountMinor: string; currency: string;
@@ -28,6 +37,13 @@ type Application = {
     expiresAt: string; paidAt: string | null;
   } | null;
 };
+
+function statusTone(status: Application["status"]): "success" | "danger" | "info" | "warning" {
+  if (status === "APPROVED") return "success";
+  if (status === "REJECTED") return "danger";
+  if (status === "IN_REVIEW") return "info";
+  return "warning";
+}
 
 function formatPlanSnapshot(plan: unknown): string {
   if (!plan || typeof plan !== "object") return "Organiser plan";
@@ -46,25 +62,106 @@ function formatMethodSnapshot(method: unknown): string {
   return [provider, account, phone].filter(Boolean).join(" · ");
 }
 
-export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+function buildPageHref(page: number, type: PosterKind | "ALL") {
+  const params = new URLSearchParams();
+  if (page > 1) params.set("page", String(page));
+  if (type !== "ALL") params.set("type", type);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "?";
+}
+
+export default async function ApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; type?: string }>;
+}) {
   const [{ token }, query] = await Promise.all([requireAdmin(), searchParams]);
   const number = Number(query.page);
   const page = Number.isSafeInteger(number) && number > 0 && number <= 10000 ? number : 1;
+  const typeParam = query.type?.toUpperCase();
+  const activeType: PosterKind | "ALL" =
+    typeParam === "BUSINESS" || typeParam === "INDIVIDUAL" ? typeParam : "ALL";
   const limit = 20;
-  const result = await toResult(() => apiFetch<{ items: Application[]; total: number }>("/admin/organiser-applications", { token, query: { page, limit } }));
+  const result = await toResult(() =>
+    apiFetch<{ items: Application[]; total: number }>("/admin/organiser-applications", {
+      token,
+      query: {
+        page,
+        limit,
+        ...(activeType !== "ALL" ? { posterKind: activeType } : {}),
+      },
+    }),
+  );
   return (
     <div className="space-y-4">
       <Link href="/eventis/organisers" className="text-sm font-semibold text-primary">← Organisers</Link>
-      <h1 className="text-xl font-bold">Organiser applications</h1>
-      <p className="text-sm text-muted-foreground">Verify receipts in Manual Payments first. Application approval is a separate decision.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">Organiser applications</h1>
+          <p className="text-sm text-muted-foreground">Verify receipts in Manual Payments first. Application approval is a separate decision.</p>
+        </div>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter applications by host type">
+          {(
+            [
+              { id: "ALL", label: "All applications" },
+              { id: "BUSINESS", label: "Organisations" },
+              { id: "INDIVIDUAL", label: "Individual Hosts" },
+            ] as const
+          ).map((item) => {
+            const active = activeType === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={buildPageHref(1, item.id)}
+                className={`rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
       {!result.ok ? <ErrorState message={result.error} /> : (
         <>
           {result.data.items.length === 0 ? <EmptyState title="No applications on this page" /> : null}
-          {result.data.items.map((row) => (
+          {result.data.items.map((row) => {
+            const kind: PosterKind = row.posterKind ?? row.user?.posterKind ?? "INDIVIDUAL";
+            const isOrganisation = kind === "BUSINESS";
+            return (
             <Card key={row.id}>
-              <CardHeader title={row.name} action={<Badge tone="neutral">{row.status}</Badge>} />
+              <CardHeader
+                title={row.name}
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={isOrganisation ? "info" : "warning"}>
+                      {isOrganisation ? "Organisation" : "Individual Host"}
+                    </Badge>
+                    <Badge tone={statusTone(row.status)}>{row.status.replace(/_/g, " ")}</Badge>
+                  </div>
+                }
+              />
               <div className="space-y-3 p-5 text-sm">
-                <p>Applicant: {row.user?.displayName || "—"} · {row.user?.email || "—"} · {row.user?.phone || "—"}</p>
+                <p>
+                  Applicant:{" "}
+                  {row.user?.id ? (
+                    <Link href={`/eventis/users/${row.user.id}`} className="font-medium text-primary hover:underline">
+                      {row.user.displayName || row.user.email || row.user.phone || "View account"}
+                    </Link>
+                  ) : (
+                    row.user?.displayName || "—"
+                  )}{" "}
+                  · {row.user?.email || "—"} · {row.user?.phone || "—"}
+                </p>
+                <p>
+                  Applied as:{" "}
+                  <span className="font-semibold">
+                    {isOrganisation ? "Organisation (Business)" : "Individual Host"}
+                  </span>
+                </p>
                 <p>Description: {row.description}</p>
                 <p>Activities: {row.activities} · Location: {row.location}</p>
                 {row.website ? <p>Website: {row.website}</p> : null}
@@ -114,11 +211,12 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 ) : null}
               </div>
             </Card>
-          ))}
+            );
+          })}
           <nav aria-label="Result pages" className="flex gap-4 text-sm">
-            {page > 1 ? <Link href={`?page=${page - 1}`}>Previous</Link> : null}
+            {page > 1 ? <Link href={buildPageHref(page - 1, activeType)}>Previous</Link> : null}
             <span>Page {page}</span>
-            {page * limit < result.data.total ? <Link href={`?page=${page + 1}`}>Next</Link> : null}
+            {page * limit < result.data.total ? <Link href={buildPageHref(page + 1, activeType)}>Next</Link> : null}
           </nav>
         </>
       )}
