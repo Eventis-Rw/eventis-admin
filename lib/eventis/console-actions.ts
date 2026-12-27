@@ -90,9 +90,20 @@ export async function reviewApplication(id: string, _: Feedback, form: FormData)
   if (operation !== "approve" && operation !== "reject") return { error: "Choose a valid decision." };
   const rejectionReason = field(form, "rejectionReason");
   if (operation === "reject" && !rejectionReason) return { error: "Enter a rejection reason." };
-  return submit(`/admin/organiser-applications/${encodeURIComponent(id)}/review`, "POST",
+  const result = await submit(
+    `/admin/organiser-applications/${encodeURIComponent(id)}/review`,
+    "POST",
     operation === "approve" ? { status: "APPROVED" } : { status: "REJECTED", rejectionReason },
-    "/eventis/organisers/applications");
+    "/eventis/organisers/applications",
+  );
+  if (result.message) {
+    revalidatePath("/", "layout");
+    revalidatePath("/eventis/organisers/applications", "layout");
+    revalidatePath("/eventis/organisers");
+    revalidatePath("/eventis/users");
+    revalidatePath("/eventis");
+  }
+  return result;
 }
 
 const RECHECK_VERDICT_MESSAGE: Record<PaymentRecheckResult["verdict"], string> = {
@@ -117,7 +128,7 @@ export async function recheckApplicationPayment(paymentId: string, _: Feedback, 
     apiFetch<PaymentRecheckResult>(`/admin/payments/${encodeURIComponent(paymentId)}/recheck`, { token, method: "POST" }),
   );
   if (!result.ok) return { error: result.error };
-  revalidatePath("/eventis/organisers/applications");
+  revalidatePath("/eventis/organisers/applications", "layout");
   revalidatePath("/eventis/automatic-payments");
   return { message: RECHECK_VERDICT_MESSAGE[result.data.verdict] };
 }

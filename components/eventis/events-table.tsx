@@ -1,31 +1,26 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  CalendarDays,
   CheckCircle2,
-  ExternalLink,
-  MessageSquare,
-  ShieldAlert,
-  Trash2,
+  Eye,
+  MapPin,
+  RefreshCw,
+  Search,
+  Ticket,
+  X,
 } from "lucide-react";
 
 import { PAGE_SIZE, Pagination } from "@/components/shared/pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, SearchInput, Select } from "@/components/ui/input";
-import { Dialog, Drawer } from "@/components/ui/overlay";
 import { EmptyState } from "@/components/ui/states";
 import { Table, Td, Th } from "@/components/ui/table";
-import {
-  deleteEventAction,
-  deleteEventCommentAction,
-  fetchEventCommentsAction,
-  updateEventStatusAction,
-} from "@/lib/eventis/platform-actions";
-import type { AdminEventComment } from "@/lib/eventis/platform-data";
-import { fmtDate, fmtDateTime, fmtNumber } from "@/lib/format";
+import { fmtDate, fmtNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { AdminEvent, EventStatus } from "@/types";
 
 export interface OrganiserInfo {
@@ -33,8 +28,18 @@ export interface OrganiserInfo {
   name: string;
   phone: string;
   email: string | null;
+  avatarUrl?: string | null;
   suspended: boolean;
 }
+
+export interface EventMetricsEntry {
+  orders: number;
+  confirmedOrders: number;
+  passes: number;
+  checkedIn: number;
+}
+
+export type EventMetricsMap = Record<string, EventMetricsEntry>;
 
 const STATUS_LABEL: Record<string, string> = {
   published: "Published",
@@ -43,410 +48,441 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-export function EventStatusBadge({ status }: { status: EventStatus | "paused" }) {
+export function EventStatusBadge({ status }: { status: EventStatus | "paused" | string }) {
+  const normalized = status.toLowerCase();
   const tone =
-    status === "published"
+    normalized === "published"
       ? "success"
-      : status === "cancelled"
+      : normalized === "cancelled"
         ? "danger"
-        : status === "paused"
+        : normalized === "paused"
           ? "warning"
           : "neutral";
   return (
     <Badge tone={tone} dot>
-      {STATUS_LABEL[status] ?? status}
+      {STATUS_LABEL[normalized] ?? status}
     </Badge>
+  );
+}
+
+function EventThumbnail({ src, title }: { src: string | null; title: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+        <CalendarDays className="h-4 w-4" aria-hidden />
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- arbitrary remote event cover URLs
+    <img
+      src={src}
+      alt={title}
+      onError={() => setFailed(true)}
+      className="h-10 w-10 shrink-0 rounded-xl border border-border/70 object-cover"
+    />
   );
 }
 
 export function EventsTable({
   events,
   organisers,
-  canManage,
+  eventMetrics = {},
+  bookingsAvailable = false,
   truncatedTotal,
 }: {
   events: AdminEvent[];
   organisers: Record<string, OrganiserInfo>;
+  eventMetrics?: EventMetricsMap;
+  bookingsAvailable?: boolean;
   canManage: boolean;
   truncatedTotal?: number;
 }) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [comments, setComments] = useState<AdminEventComment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
-  const [pending, startTransition] = useTransition();
 
-  const categories = [
-    ...new Set(events.map((event) => event.category).filter((value): value is string => Boolean(value))),
-  ].sort();
+  const stats = useMemo(() => {
+    const published = events.filter((e) => e.status === "published").length;
+    const draft = events.filter((e) => e.status === "draft").length;
+    const paused = events.filter((e) => (e.status as string) === "paused").length;
+    const cancelled = events.filter((e) => e.status === "cancelled").length;
+    const totalViews = events.reduce((sum, e) => sum + (e.views_count || 0), 0);
+    const totalOrders = Object.values(eventMetrics).reduce((sum, m) => sum + m.orders, 0);
+    const totalCheckedIn = Object.values(eventMetrics).reduce((sum, m) => sum + m.checkedIn, 0);
+
+    const catSet = new Set<string>();
+    for (const ev of events) {
+      catSet.add(ev.category?.trim() || "Uncategorized");
+    }
+
+    return {
+      published,
+      draft,
+      paused,
+      cancelled,
+      totalViews,
+      totalOrders,
+      totalCheckedIn,
+      categories: [...catSet].sort(),
+    };
+  }, [events, eventMetrics]);
+
   const needle = query.trim().toLowerCase();
-
-  const filtered = events.filter((event) => {
-    if (status !== "all" && event.status !== status) return false;
-    if (category !== "all" && event.category !== category) return false;
-    if (!needle) return true;
-    return [event.title, event.location, event.category, organisers[event.poster_id]?.name].some((value) =>
-      value?.toLowerCase().includes(needle),
-    );
-  });
+  const filtered = useMemo(
+    () =>
+      events.filter((event) => {
+        if (status !== "all" && event.status !== status) return false;
+        const normalizedCat = event.category?.trim() || "Uncategorized";
+        if (category !== "all" && normalizedCat !== category) return false;
+        if (!needle) return true;
+        return [
+          event.title,
+          event.location,
+          event.category,
+          organisers[event.poster_id]?.name,
+        ].some((value) => value?.toLowerCase().includes(needle));
+      }),
+    [events, status, category, needle, organisers],
+  );
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const selected = events.find((event) => event.id === selectedId) ?? null;
-  const organiser = selected ? organisers[selected.poster_id] : undefined;
+  const publishedPct =
+    events.length > 0 ? Math.round((stats.published / events.length) * 100) : 0;
 
-  useEffect(() => {
-    if (!selectedId) {
-      setComments([]);
-      return;
-    }
-    let active = true;
-    setCommentsLoading(true);
-    void fetchEventCommentsAction(selectedId).then((res) => {
-      if (!active) return;
-      setCommentsLoading(false);
-      if (res.ok && res.data) setComments(res.data);
-      else setComments([]);
-    });
-    return () => {
-      active = false;
-    };
-  }, [selectedId]);
-
-  function changeStatus(nextStatus: "published" | "draft" | "paused" | "cancelled") {
-    if (!selected) return;
-    startTransition(async () => {
-      const res = await updateEventStatusAction(
-        selected.id,
-        nextStatus,
-        reason.trim() || `Status updated to ${nextStatus} by admin`,
-      );
-      setNotice(res);
-      if (res.ok) setReason("");
-    });
-  }
-
-  function removeEvent() {
-    if (!selected) return;
-    startTransition(async () => {
-      const res = await deleteEventAction(
-        selected.id,
-        reason.trim() || "Removed by administrator",
-      );
-      setNotice(res);
-      setConfirmDelete(false);
-      if (res.ok) {
-        setSelectedId(null);
-        setReason("");
-      }
-    });
-  }
-
-  function removeComment(commentId: string) {
-    if (!selected) return;
-    startTransition(async () => {
-      const res = await deleteEventCommentAction(
-        selected.id,
-        commentId,
-        "Removed by moderator",
-      );
-      setNotice(res);
-      if (res.ok) {
-        setComments((prev) =>
-          prev.map((c) => (c.id === commentId ? { ...c, deletedAt: new Date().toISOString() } : c)),
-        );
-      }
-    });
-  }
+  const statusTabs = [
+    { id: "all", label: "All", count: events.length },
+    { id: "published", label: "Published", count: stats.published },
+    { id: "draft", label: "Draft", count: stats.draft },
+    ...(stats.paused > 0 ? [{ id: "paused", label: "Paused", count: stats.paused }] : []),
+    { id: "cancelled", label: "Cancelled", count: stats.cancelled },
+  ];
 
   return (
-    <>
-      {notice ? (
-        <div
-          role="status"
-          className={`mb-4 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium ${
-            notice.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {notice.ok ? <CheckCircle2 className="h-4 w-4" /> : <ShieldAlert className="h-4 w-4" />}
-            {notice.message}
-          </span>
-          <button type="button" className="text-xs underline" onClick={() => setNotice(null)}>
-            Dismiss
-          </button>
+    <div className="space-y-6">
+      {/* Clean Header */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Events</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Monitor event listings, engagement, ticketing activity, and moderation status.
+          </p>
         </div>
-      ) : null}
+
+        <button
+          type="button"
+          onClick={() => startRefresh(() => router.refresh())}
+          disabled={refreshing}
+          className="glass-panel inline-flex h-9 items-center gap-1.5 self-start rounded-full border px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 disabled:opacity-60 sm:self-auto"
+        >
+          <RefreshCw
+            className={cn("h-3.5 w-3.5 text-primary", refreshing && "animate-spin")}
+            aria-hidden
+          />
+          <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
+        </button>
+      </section>
 
       {truncatedTotal ? (
-        <p className="mb-4 rounded-xl bg-info-soft px-4 py-2.5 text-xs text-primary">
+        <p className="glass-panel rounded-2xl border border-primary/30 bg-primary-soft/40 px-4 py-2.5 text-xs font-medium text-primary">
           Showing the newest {fmtNumber(events.length)} of {fmtNumber(truncatedTotal)} events.
         </p>
       ) : null}
 
-      <Card>
-        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_170px_170px]">
-          <SearchInput
-            aria-label="Search events"
-            placeholder="Search title, venue, category, organiser…"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Select
+      {/* 4 Glass KPI Cards (Aggregate Across All Events) */}
+      <section aria-label="All events summary" className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setStatus("all");
+            setCategory("all");
+            setPage(1);
+          }}
+          className="glass-panel rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/15 via-card/75 to-card/65 p-4 text-left transition-colors hover:border-primary/60"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-foreground/90">All Events</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <CalendarDays className="h-4 w-4" aria-hidden />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold tabular-nums text-foreground">
+            {fmtNumber(events.length)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Across {stats.categories.length} categor{stats.categories.length === 1 ? "y" : "ies"}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatus("published");
+            setPage(1);
+          }}
+          className="glass-panel rounded-2xl border p-4 text-left transition-colors hover:border-primary/45"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Published Events</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-success-soft text-success">
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold tabular-nums text-foreground">
+            {fmtNumber(stats.published)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{publishedPct}% of all events live</p>
+        </button>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Combined Views</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface text-primary">
+              <Eye className="h-4 w-4" aria-hidden />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold tabular-nums text-foreground">
+            {fmtNumber(stats.totalViews)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Total views across all events</p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              {bookingsAvailable ? "Combined Bookings" : "Draft & Cancelled"}
+            </span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-success-soft text-success">
+              <Ticket className="h-4 w-4" aria-hidden />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl font-bold tabular-nums text-foreground">
+            {bookingsAvailable
+              ? fmtNumber(stats.totalOrders)
+              : fmtNumber(stats.draft + stats.cancelled)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {bookingsAvailable
+              ? `Across all events · ${fmtNumber(stats.totalCheckedIn)} checked in`
+              : `${stats.draft} draft · ${stats.cancelled} cancelled`}
+          </p>
+        </Card>
+      </section>
+
+      {/* Clean Paginated Table */}
+      <Card className="overflow-hidden">
+        <div className="space-y-3.5 border-b border-border/80 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 lg:max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search title, venue, category, or organiser…"
+                aria-label="Search events"
+                className="h-10 w-full rounded-full border border-border bg-input pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-primary/70 focus:outline-none"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter by category"
+                value={category}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
+                className="h-9 rounded-full border border-border bg-surface/80 px-3.5 text-xs font-semibold text-foreground outline-none transition-colors focus:border-primary/70"
+              >
+                <option value="all">All categories</option>
+                {stats.categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+
+              <p className="text-xs font-medium text-muted-foreground">
+                Showing{" "}
+                <strong className="font-semibold text-foreground">
+                  {fmtNumber(filtered.length)}
+                </strong>{" "}
+                of {fmtNumber(events.length)}
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
             aria-label="Filter by status"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
+            className="flex flex-wrap items-center gap-1.5"
           >
-            <option value="all">All statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="paused">Paused</option>
-            <option value="cancelled">Cancelled</option>
-          </Select>
-          <Select
-            aria-label="Filter by category"
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="all">All categories</option>
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </Select>
+            {statusTabs.map((item) => {
+              const active = status === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setStatus(item.id);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "border border-border/80 bg-surface/70 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] leading-none",
+                      active ? "bg-black/15 text-primary-foreground" : "bg-muted",
+                    )}
+                  >
+                    {item.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState
-            title={events.length === 0 ? "No events yet" : "No events match your filters"}
-            description={
-              events.length === 0
-                ? "Events created by organisers will appear here."
-                : "Try a different search or clear the filters."
-            }
-          />
+          <div className="p-10">
+            <EmptyState
+              title={events.length === 0 ? "No events yet" : "No events match your filters"}
+              description={
+                events.length === 0
+                  ? "Events created by organisers will appear here."
+                  : "Try adjusting your search or clearing the status and category filters."
+              }
+            />
+          </div>
         ) : (
           <Table>
             <thead>
               <tr>
                 <Th>Event</Th>
                 <Th>Organiser</Th>
-                <Th>Date</Th>
+                <Th>Date &amp; Time</Th>
                 <Th>Category</Th>
-                <Th>Status</Th>
                 <Th className="text-right">Views</Th>
+                {bookingsAvailable ? <Th className="text-right">Orders</Th> : null}
+                <Th>Status</Th>
+                <Th className="text-right">Action</Th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((event) => (
-                <tr
-                  key={event.id}
-                  className="cursor-pointer hover:bg-muted/60"
-                  onClick={() => setSelectedId(event.id)}
-                >
-                  <Td>
-                    <button
-                      type="button"
-                      className="text-left"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedId(event.id);
-                      }}
-                    >
-                      <span className="block max-w-[240px] truncate font-semibold">{event.title}</span>
-                      <span className="block max-w-[240px] truncate text-xs text-muted-foreground">
-                        {event.location}
-                      </span>
-                    </button>
-                  </Td>
-                  <Td className="max-w-[180px] truncate">
-                    {organisers[event.poster_id]?.name ?? (
-                      <span className="text-muted-foreground">Unknown</span>
-                    )}
-                  </Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">
-                    {fmtDate(event.start_date)} · {event.time}
-                  </Td>
-                  <Td>{event.category ?? <span className="text-muted-foreground">—</span>}</Td>
-                  <Td>
-                    <EventStatusBadge status={event.status} />
-                  </Td>
-                  <Td className="text-right tabular-nums">{fmtNumber(event.views_count)}</Td>
-                </tr>
-              ))}
+              {rows.map((event) => {
+                const org = organisers[event.poster_id];
+                const metrics = eventMetrics[event.id];
+                return (
+                  <tr key={event.id}>
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <EventThumbnail src={event.cover_image} title={event.title} />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/eventis/events/${event.id}`}
+                            className="block max-w-[230px] truncate font-semibold text-foreground hover:text-primary hover:underline"
+                          >
+                            {event.title}
+                          </Link>
+                          <p className="flex max-w-[230px] items-center gap-1 truncate text-xs text-muted-foreground">
+                            <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+                            <span className="truncate">{event.location || "No venue"}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </Td>
+                    <Td>
+                      {org ? (
+                        <Link
+                          href={`/eventis/users/${org.id}`}
+                          className="block max-w-[160px] truncate text-xs font-semibold text-primary hover:underline"
+                        >
+                          {org.name}
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Unknown</span>
+                      )}
+                    </Td>
+                    <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">{fmtDate(event.start_date)}</span>
+                      {event.time ? <span className="block text-[11px]">{event.time}</span> : null}
+                    </Td>
+                    <Td className="text-xs text-muted-foreground">
+                      {event.category ? (
+                        <Badge tone="neutral">{event.category}</Badge>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
+                    <Td className="text-right text-xs font-semibold tabular-nums text-foreground">
+                      {fmtNumber(event.views_count)}
+                    </Td>
+                    {bookingsAvailable ? (
+                      <Td className="text-right text-xs tabular-nums text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          {fmtNumber(metrics?.orders ?? 0)}
+                        </span>
+                        {metrics && metrics.checkedIn > 0 ? (
+                          <span className="block text-[11px]">
+                            {fmtNumber(metrics.checkedIn)} checked in
+                          </span>
+                        ) : null}
+                      </Td>
+                    ) : null}
+                    <Td>
+                      <EventStatusBadge status={event.status} />
+                    </Td>
+                    <Td className="text-right">
+                      <Link
+                        href={`/eventis/events/${event.id}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-surface/70 px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:text-primary"
+                      >
+                        <span>View</span>
+                      </Link>
+                    </Td>
+                  </tr>
+                );
+              })}
             </tbody>
           </Table>
         )}
+
         <Pagination page={current} total={filtered.length} onPage={setPage} />
       </Card>
-
-      <Drawer
-        open={selected !== null}
-        onClose={() => setSelectedId(null)}
-        title={selected?.title ?? ""}
-        description={selected ? `Event ID ${selected.id}` : undefined}
-      >
-        {selected ? (
-          <div className="space-y-5">
-            <EventStatusBadge status={selected.status} />
-
-            {canManage ? (
-              <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Moderation Controls
-                </p>
-                <Input
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Optional moderation note / reason…"
-                  maxLength={500}
-                />
-                <div className="flex flex-wrap gap-2">
-                  {selected.status !== "published" ? (
-                    <Button size="sm" variant="success" disabled={pending} onClick={() => changeStatus("published")}>
-                      Publish
-                    </Button>
-                  ) : null}
-                  {selected.status === "published" ? (
-                    <Button size="sm" variant="secondary" disabled={pending} onClick={() => changeStatus("paused")}>
-                      Pause
-                    </Button>
-                  ) : null}
-                  {selected.status !== "cancelled" ? (
-                    <Button size="sm" variant="secondary" disabled={pending} onClick={() => changeStatus("cancelled")}>
-                      Cancel event
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="destructive" disabled={pending} onClick={() => setConfirmDelete(true)}>
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-3 text-sm">
-              <Row label="Date" value={`${fmtDate(selected.start_date)} at ${selected.time}`} />
-              <Row label="Venue" value={selected.location} />
-              <Row label="Category" value={selected.category} />
-              <Row label="Views" value={fmtNumber(selected.views_count)} />
-              <Row label="Created" value={fmtDateTime(selected.created_at)} />
-              <Row label="Updated" value={fmtDateTime(selected.updated_at)} />
-              <Row label="Description" value={selected.description} />
-            </dl>
-
-            <div className="rounded-xl border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Organiser
-              </p>
-              {organiser ? (
-                <div className="mt-2 space-y-1 text-sm">
-                  <p className="font-semibold">
-                    <Link href={`/eventis/users/${organiser.id}`} className="inline-flex items-center gap-1 text-primary hover:underline">
-                      {organiser.name} <ExternalLink className="h-3 w-3" />
-                    </Link>
-                    {organiser.suspended ? (
-                      <Badge tone="danger" className="ml-2">
-                        Suspended
-                      </Badge>
-                    ) : null}
-                  </p>
-                  <p className="text-muted-foreground">{organiser.phone}</p>
-                  {organiser.email ? <p className="text-muted-foreground">{organiser.email}</p> : null}
-                </div>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">Organiser record not found.</p>
-              )}
-            </div>
-
-            <div className="space-y-2 rounded-xl border border-border p-4">
-              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <MessageSquare className="h-3.5 w-3.5" /> Event Comments ({comments.length})
-              </p>
-              {commentsLoading ? (
-                <p className="text-xs text-muted-foreground">Loading comments…</p>
-              ) : comments.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No comments on this event.</p>
-              ) : (
-                <ul className="divide-y divide-border text-sm">
-                  {comments.map((comment) => (
-                    <li key={comment.id} className="flex items-start justify-between gap-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold">
-                          {comment.authorName}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            · {fmtDateTime(comment.createdAt)}
-                          </span>
-                        </p>
-                        <p className={comment.deletedAt ? "text-xs italic text-muted-foreground line-through" : "text-sm"}>
-                          {comment.body}
-                        </p>
-                      </div>
-                      {canManage && !comment.deletedAt ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={pending}
-                          onClick={() => removeComment(comment.id)}
-                          title="Delete comment"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </Drawer>
-
-      <Dialog
-        open={confirmDelete && selected !== null}
-        onClose={() => (pending ? undefined : setConfirmDelete(false))}
-        title="Permanently delete this event?"
-        description={selected?.title}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={pending}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={removeEvent} loading={pending}>
-              Delete Event
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted-foreground">
-          This permanently deletes the event and its associated records. If tickets were sold, prefer cancelling instead of deleting.
-        </p>
-      </Dialog>
-    </>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string | null | undefined }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="break-words font-medium">{value || "—"}</dd>
-    </>
+    </div>
   );
 }

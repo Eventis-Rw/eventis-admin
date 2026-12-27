@@ -6,7 +6,7 @@ import { loadConsoleAccess } from "@/lib/eventis/console-access";
 import { loadUserOverview } from "@/lib/eventis/platform-data";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "User 360° Inspector" };
+export const metadata: Metadata = { title: "User Profile" };
 
 export default async function UserDetailPage({
   params,

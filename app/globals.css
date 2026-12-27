@@ -5,11 +5,11 @@
 /*
  * Eventis Admin Design Tokens
  * Directly aligned with Eventis Mobile (Obsidian + Eventis Gold #F5B82E,
- * and Find Love Midnight Obsidian + Vivid Rose #FF1F6B) using Inter.
+ * and Find Love Midnight Obsidian + Vivid Rose #FF1F6B) using Nunito + Obsidian Glassmorphism.
  */
 :root {
   color-scheme: light;
-  --background: #f7f7f8;
+  --background: #f5f5f7;
   --foreground: #111114;
   --card: #ffffff;
   --card-foreground: #111114;
@@ -31,7 +31,11 @@
   --info-soft: rgba(245, 184, 46, 0.14);
   --primary-soft: rgba(245, 184, 46, 0.16);
   --overlay: rgba(8, 8, 10, 0.55);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow: 0 8px 28px -12px rgba(17, 17, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(17, 17, 20, 0.08);
+  --ambient-top: rgba(245, 184, 46, 0.08);
+  --ambient-side: rgba(245, 184, 46, 0.04);
 }
 
 .dark {
@@ -58,11 +62,15 @@
   --info-soft: rgba(245, 184, 46, 0.13);
   --primary-soft: rgba(245, 184, 46, 0.14);
   --overlay: rgba(0, 0, 0, 0.72);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-bg: rgba(20, 20, 24, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.085);
+  --ambient-top: rgba(245, 184, 46, 0.09);
+  --ambient-side: rgba(255, 255, 255, 0.025);
 }
 
 .find-love {
-  --background: #f8f6f8;
+  --background: #f8f5f7;
   --foreground: #121016;
   --card: #ffffff;
   --card-foreground: #121016;
@@ -84,7 +92,11 @@
   --info-soft: rgba(255, 31, 107, 0.12);
   --primary-soft: rgba(255, 31, 107, 0.12);
   --overlay: rgba(7, 7, 11, 0.55);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow: 0 8px 28px -12px rgba(18, 16, 22, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(18, 16, 22, 0.08);
+  --ambient-top: rgba(255, 31, 107, 0.08);
+  --ambient-side: rgba(255, 92, 147, 0.04);
 }
 
 .dark.find-love,
@@ -111,7 +123,11 @@
   --info-soft: rgba(255, 31, 107, 0.14);
   --primary-soft: rgba(255, 31, 107, 0.16);
   --overlay: rgba(5, 5, 10, 0.76);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  --glass-bg: rgba(20, 21, 29, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.085);
+  --ambient-top: rgba(255, 31, 107, 0.11);
+  --ambient-side: rgba(168, 85, 247, 0.05);
 }
 
 .find-love {
@@ -164,7 +180,7 @@
   --color-primary-soft: var(--primary-soft);
   --color-overlay: var(--overlay);
   --font-sans:
-    var(--font-inter, ui-sans-serif), system-ui, -apple-system, "Segoe UI",
+    var(--font-nunito, ui-sans-serif), system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
   --shadow-card: var(--shadow);
 }
@@ -175,7 +191,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family:
-    var(--font-inter, ui-sans-serif),
+    var(--font-nunito, ui-sans-serif),
     system-ui,
     -apple-system,
     "Segoe UI",
@@ -184,6 +200,22 @@ body {
   line-height: 1.55;
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
+}
+
+.console-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 75% 42% at 60% -6%, var(--ambient-top), transparent 68%),
+    radial-gradient(ellipse 50% 35% at 15% 100%, var(--ambient-side), transparent 62%);
+  background-attachment: fixed;
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: var(--shadow);
 }
 
 h1,
@@ -215,9 +247,26 @@ select option:disabled {
   color: var(--muted-foreground);
 }
 
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  a[href],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -225,4 +274,30 @@ select option:disabled {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.sidebar-scroll:hover {
+  scrollbar-color: var(--border) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: var(--border);
 }

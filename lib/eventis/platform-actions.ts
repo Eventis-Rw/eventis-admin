@@ -150,6 +150,36 @@ export async function refundBookingAction(
   );
 }
 
+export async function resendBookingTicketsAction(
+  orderId: string,
+  email?: string,
+): Promise<ActionResult<{ sentTo: string; passCount: number }>> {
+  const { token } = await requireAdmin();
+  if (USE_MOCK_DATA) {
+    return { ok: false, message: "Switch to API mode to resend ticket emails." };
+  }
+  const trimmedEmail = email?.trim() || undefined;
+  const result = await toResult(() =>
+    apiFetch<{ orderId: string; orderCode: string; sentTo: string; passCount: number }>(
+      `/admin/bookings/${encodeURIComponent(orderId)}/resend-tickets`,
+      {
+        token,
+        method: "POST",
+        body: trimmedEmail ? { email: trimmedEmail } : {},
+      },
+    ),
+  );
+  if (!result.ok) return { ok: false, message: result.error };
+  revalidatePath(`/eventis/bookings/${orderId}`);
+  revalidatePath("/eventis/audit");
+  const noun = result.data.passCount === 1 ? "ticket" : `${result.data.passCount} tickets`;
+  return {
+    ok: true,
+    message: `Official PDF ${noun} resent to ${result.data.sentTo}.`,
+    data: { sentTo: result.data.sentTo, passCount: result.data.passCount },
+  };
+}
+
 export async function deleteStoryAction(
   storyId: string,
   reason: string,

@@ -1,238 +1,233 @@
 import type { Metadata } from "next";
-import {
-  Activity,
-  Building2,
-  CalendarDays,
-  Radio,
-  Sparkles,
-  Ticket,
-  UserCheck,
-  Users,
-} from "lucide-react";
-import Link from "next/link";
 
-import { BarChart, DonutChart, dailyCounts } from "@/components/shared/charts";
-import { StatCard } from "@/components/shared/stat-card";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader } from "@/components/ui/card";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import type { CategoryBar, SeriesPoint } from "@/components/eventis/overview-charts";
+import {
+  OverviewDashboard,
+  type OverviewDashboardData,
+} from "@/components/eventis/overview-dashboard";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
 import { loadEvents } from "@/lib/eventis/data";
+import { indexOrganisationsByOwner, resolveOrganiserKind } from "@/lib/eventis/organiser-kind";
 import {
   loadAdminBookings,
   loadAdminLiveRooms,
   loadAdminStories,
   loadEnrichedUsers,
+  loadOrganisations,
   loadPlatformActivity,
 } from "@/lib/eventis/platform-data";
-import { fmtDateTime, fmtNumber } from "@/lib/format";
+import { fullName } from "@/lib/format";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Overview" };
 
+const DAY_MS = 86_400_000;
+const KIGALI_OFFSET_MS = 2 * 3_600_000;
+const SHORT_DAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function buildDailySeries(
+  dates: string[],
+  days: number,
+  nowMs: number,
+  mode: "short-date" | "weekday" = "short-date",
+): SeriesPoint[] {
+  const dayKey = (ms: number) => Math.floor((ms + KIGALI_OFFSET_MS) / DAY_MS);
+  const today = dayKey(nowMs);
+  const counts = new Map<number, number>();
+  for (const raw of dates) {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) {
+      const key = dayKey(parsed);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+
+  return Array.from({ length: days }, (_, index) => {
+    const key = today - (days - 1 - index);
+    const utcDate = new Date(key * DAY_MS);
+    const day = utcDate.getUTCDate();
+    const month = MONTHS[utcDate.getUTCMonth()] ?? "";
+    const weekday = SHORT_DAYS[utcDate.getUTCDay()] ?? "";
+    return {
+      key: `${key}-${mode}`,
+      label: mode === "weekday" ? weekday : `${day} ${month}`,
+      fullLabel: `${day} ${month} ${utcDate.getUTCFullYear()}`,
+      value: counts.get(key) ?? 0,
+    };
+  });
+}
+
+function buildCategoryBars(categories: (string | null)[]): CategoryBar[] {
+  const palette = ["var(--primary)", "var(--success)", "#38bdf8", "#a855f7", "#ff1f6b", "#9ca3af"];
+  const counts = new Map<string, number>();
+  for (const raw of categories) {
+    const label = raw?.trim() || "Uncategorized";
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const top = sorted.slice(0, 5);
+  const rest = sorted.slice(5).reduce((sum, [, value]) => sum + value, 0);
+  if (rest > 0) top.push(["Other", rest]);
+  return top.map(([label, value], index) => ({
+    label,
+    value,
+    color: palette[index % palette.length],
+  }));
+}
+
+function currentTimestamp(): number {
+  return Date.now();
+}
+
 export default async function OverviewPage() {
-  const { token } = await requireAdmin();
+  const { user, token } = await requireAdmin();
   const access = await loadConsoleAccess(token);
   const unrestricted = !access || access.unrestricted;
   const has = (perm: string) =>
     unrestricted || Boolean(access?.permissions.includes(perm as never));
 
-  const [users, events, bookings, stories, liveRooms, activity] = await Promise.all([
+  const [users, events, organisations, bookings, stories, liveRooms, activity] = await Promise.all([
     has("users:read")
       ? loadEnrichedUsers(token)
       : { ok: false as const, error: "Your role does not include user metrics." },
     has("events:read")
       ? loadEvents(token)
       : { ok: false as const, error: "Your role does not include event metrics." },
+    has("users:read") ? loadOrganisations(token) : Promise.resolve(null),
     has("bookings:read") ? loadAdminBookings(token) : Promise.resolve(null),
     has("stories:manage") ? loadAdminStories(token) : Promise.resolve(null),
     has("live:rooms:manage") ? loadAdminLiveRooms(token) : Promise.resolve(null),
     has("activity:read") ? loadPlatformActivity(token, { limit: 15 }) : Promise.resolve(null),
   ]);
 
-  const userList = users.ok ? users.data : [];
+  const nowMs = currentTimestamp();
+  const rawUserList = users.ok ? users.data : [];
+  const userList = rawUserList.filter((u) => u.accountType !== "LOVE");
+  const orgsByOwner = indexOrganisationsByOwner(organisations?.ok ? organisations.data : []);
   const eventList = events.ok ? events.data.items : [];
+  const bookingOrders = bookings?.ok ? bookings.data.orders : [];
+  const recentFeed = (activity?.ok ? activity.data : []).filter((item) => {
+    const text = `${item.action} ${item.target} ${item.detail}`.toLowerCase();
+    return !text.includes("findlove") && !text.includes("find love");
+  });
 
-  const active = userList.filter((user) => user.status === "ACTIVE").length;
-  const suspended = userList.length - active;
-  const organisers = userList.filter((user) => user.accountType === "POSTER");
-  const individualHosts = organisers.filter((u) => u.posterKind === "INDIVIDUAL").length;
-  const businessOrgs = organisers.length - individualHosts;
-  const published = eventList.filter((event) => event.status === "published").length;
-  const draft = eventList.filter((event) => event.status === "draft").length;
-  const cancelled = eventList.filter((event) => event.status === "cancelled").length;
+  const activeUsers = userList.filter((u) => u.status === "ACTIVE").length;
+  const organisers = userList.filter((u) => u.accountType === "POSTER");
+  const businessOrgs = organisers.filter(
+    (u) => resolveOrganiserKind(u, orgsByOwner) === "BUSINESS",
+  ).length;
+  const individualHosts = organisers.length - businessOrgs;
+  const scannerStaff = userList.filter((u) => u.isScannerStaff).length;
+  const standardUsers = Math.max(0, userList.length - organisers.length - scannerStaff);
 
-  const recentFeed = activity?.ok ? activity.data : [];
+  const publishedEvents = eventList.filter((e) => e.status === "published").length;
+  const draftEvents = eventList.filter((e) => e.status === "draft").length;
+  const cancelledEvents = eventList.filter((e) => e.status === "cancelled").length;
+  const totalEventViews = eventList.reduce((sum, e) => sum + (e.views_count || 0), 0);
 
-  return (
-    <div className="space-y-6">
-      {!users.ok ? <ErrorState title="User metrics unavailable" message={users.error} /> : null}
-      {!events.ok ? <ErrorState title="Event metrics unavailable" message={events.error} /> : null}
+  const userDates = userList.map((u) => u.createdAt);
+  const eventDates = eventList.map((e) => e.created_at);
+  const bookingDates = bookingOrders.map((o) => o.createdAt);
 
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total users"
-          value={users.ok ? fmtNumber(userList.length) : "—"}
-          icon={Users}
-          hint={users.ok ? `${fmtNumber(active)} active · ${fmtNumber(suspended)} inactive` : undefined}
-          href="/eventis/users"
-        />
-        <StatCard
-          label="Hosts & Organisers"
-          value={users.ok ? fmtNumber(organisers.length) : "—"}
-          icon={Building2}
-          hint={users.ok ? `${individualHosts} individual · ${businessOrgs} business` : undefined}
-          href="/eventis/organisers"
-        />
-        <StatCard
-          label="Events"
-          value={events.ok ? fmtNumber(events.data.total) : "—"}
-          icon={CalendarDays}
-          hint={events.ok ? `${published} published · ${draft} draft · ${cancelled} cancelled` : undefined}
-          href="/eventis/events"
-        />
-        <StatCard
-          label="Bookings & Tickets"
-          value={bookings?.ok ? fmtNumber(bookings.data.summary.totalOrders) : "—"}
-          icon={Ticket}
-          tone="success"
-          hint={
-            bookings?.ok
-              ? `${fmtNumber(Number(bookings.data.summary.totalRevenueMinor))} ${bookings.data.summary.currency} · ${bookings.data.summary.checkedInPasses} checked in`
-              : undefined
-          }
-          href="/eventis/bookings"
-        />
-        <StatCard
-          label="Active Stories (24h)"
-          value={stories?.ok ? fmtNumber(stories.data.summary.active) : "—"}
-          icon={Sparkles}
-          hint={stories?.ok ? `${fmtNumber(stories.data.summary.totalViews)} views across ${stories.data.summary.total} stories` : undefined}
-          href="/eventis/stories"
-        />
-        <StatCard
-          label="Active Live Rooms"
-          value={liveRooms?.ok ? `${liveRooms.data.liveRooms.length} / ${liveRooms.data.capacity}` : "—"}
-          icon={Radio}
-          tone={liveRooms?.ok && liveRooms.data.liveRooms.length > 0 ? "success" : "neutral"}
-          hint={
-            liveRooms?.ok
-              ? `Coins ${liveRooms.data.config.coinsEnabled ? "ON" : "OFF"} · Gifts ${liveRooms.data.config.giftsEnabled ? "ON" : "OFF"}`
-              : undefined
-          }
-          href="/eventis/live"
-        />
-        <StatCard
-          label="Active Accounts"
-          value={users.ok ? fmtNumber(active) : "—"}
-          icon={UserCheck}
-          tone="success"
-          hint="Accounts in good standing"
-          href="/eventis/users"
-        />
-        <StatCard
-          label="Live Activity Feed"
-          value={recentFeed.length ? `${recentFeed.length}+ recent` : "Live"}
-          icon={Activity}
-          hint="All mobile & admin actions"
-          href="/eventis/activity"
-        />
-      </section>
+  const weeklyRegistrations = buildDailySeries(userDates, 7, nowMs, "weekday");
+  const newUsers7d = weeklyRegistrations.reduce((sum, point) => sum + point.value, 0);
 
-      <section className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader
-            title="New registrations"
-            description="Accounts created per day, last 14 days (Kigali time)"
-          />
-          <div className="p-5">
-            {users.ok ? (
-              <BarChart
-                data={dailyCounts(
-                  userList.map((user) => user.createdAt),
-                  14,
-                )}
-                ariaLabel="Registrations per day for the last 14 days"
-              />
-            ) : (
-              <EmptyState title="No data" />
-            )}
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Account status" description="Users by standing" />
-          <div className="p-5">
-            <DonutChart
-              ariaLabel="Active versus suspended accounts"
-              centerLabel="users"
-              slices={[
-                { label: "Active", value: active, color: "var(--success)" },
-                { label: "Inactive / Suspended", value: suspended, color: "var(--destructive)" },
-              ]}
-            />
-          </div>
-        </Card>
-      </section>
+  const totalOrders = bookings?.ok ? bookings.data.summary.totalOrders : null;
+  const confirmedOrders = bookings?.ok ? bookings.data.summary.confirmedOrders : 0;
+  const totalPasses = bookings?.ok ? bookings.data.summary.totalPasses : 0;
+  const checkedInPasses = bookings?.ok ? bookings.data.summary.checkedInPasses : 0;
 
-      <section className="grid gap-4 xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Events by status" description="All events, including drafts" />
-          <div className="p-5">
-            <DonutChart
-              ariaLabel="Events by status"
-              centerLabel="events"
-              slices={[
-                { label: "Published", value: published, color: "var(--success)" },
-                { label: "Draft", value: draft, color: "var(--accent)" },
-                { label: "Cancelled", value: cancelled, color: "var(--destructive)" },
-              ]}
-            />
-          </div>
-        </Card>
+  const activeAccountRate =
+    userList.length > 0 ? Math.round((activeUsers / userList.length) * 100) : 0;
+  const eventPublishRate =
+    eventList.length > 0 ? Math.round((publishedEvents / eventList.length) * 100) : 0;
+  const bookingConfirmRate =
+    totalOrders && totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : 0;
+  const ticketCheckInRate =
+    totalPasses > 0 ? Math.round((checkedInPasses / totalPasses) * 100) : 0;
 
-        <Card className="xl:col-span-2">
-          <CardHeader
-            title="Live platform activity"
-            description="Every recent mobile & admin action across registrations, bookings, check-ins, stories, live, chat, and payments."
-            action={
-              <Link
-                href="/eventis/activity"
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                Open full Activity Monitor →
-              </Link>
-            }
-          />
-          {recentFeed.length === 0 ? (
-            <EmptyState
-              title="No activity yet"
-              description="Registrations, bookings, stories, live broadcasts, and moderation actions appear here."
-            />
-          ) : (
-            <ol className="divide-y divide-border">
-              {recentFeed.slice(0, 10).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-4 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {item.action}{" "}
-                      <span className="font-normal text-muted-foreground">· {item.target}</span>
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {item.actorName} · {item.detail}
-                    </p>
-                  </div>
-                  <Badge tone="neutral" className="shrink-0 font-medium">
-                    {fmtDateTime(item.at)}
-                  </Badge>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-      </section>
-    </div>
-  );
+  const errors: { title: string; message: string }[] = [];
+  if (!users.ok) errors.push({ title: "User metrics unavailable", message: users.error });
+  if (!events.ok) errors.push({ title: "Event metrics unavailable", message: events.error });
+
+  const adminName =
+    user.displayName ??
+    fullName({ firstName: null, lastName: null, displayName: null, phone: user.phone });
+
+  const dashboardData: OverviewDashboardData = {
+    adminName,
+    errors,
+    kpis: {
+      totalUsers: users.ok ? userList.length : null,
+      activeUsers,
+      newUsers7d,
+      totalOrganisers: users.ok ? organisers.length : null,
+      individualHosts,
+      businessOrgs,
+      totalEvents: events.ok ? events.data.total : null,
+      publishedEvents,
+      draftEvents,
+      cancelledEvents,
+      totalEventViews,
+      totalOrders,
+      checkedInPasses,
+      totalPasses,
+      confirmedOrders,
+    },
+    vitals: {
+      activeStories: stories?.ok ? stories.data.summary.active : null,
+      storyViews: stories?.ok ? stories.data.summary.totalViews : 0,
+      liveRoomsCount: liveRooms?.ok ? liveRooms.data.liveRooms.length : null,
+      liveCapacity: liveRooms?.ok ? liveRooms.data.capacity : 0,
+    },
+    trends: {
+      registrations: {
+        "7d": buildDailySeries(userDates, 7, nowMs),
+        "14d": buildDailySeries(userDates, 14, nowMs),
+        "30d": buildDailySeries(userDates, 30, nowMs),
+      },
+      events: {
+        "7d": buildDailySeries(eventDates, 7, nowMs),
+        "14d": buildDailySeries(eventDates, 14, nowMs),
+        "30d": buildDailySeries(eventDates, 30, nowMs),
+      },
+      bookings: {
+        "7d": buildDailySeries(bookingDates, 7, nowMs),
+        "14d": buildDailySeries(bookingDates, 14, nowMs),
+        "30d": buildDailySeries(bookingDates, 30, nowMs),
+      },
+    },
+    weeklyRegistrations,
+    userBreakdown: [
+      { label: "Attendees", value: standardUsers, color: "var(--primary)" },
+      { label: "Business organisers", value: businessOrgs, color: "var(--success)" },
+      { label: "Individual hosts", value: individualHosts, color: "#38bdf8" },
+      ...(scannerStaff > 0
+        ? [{ label: "Scanner staff", value: scannerStaff, color: "#a855f7" }]
+        : []),
+    ],
+    eventStatusBreakdown: [
+      { label: "Published", value: publishedEvents, color: "var(--success)" },
+      { label: "Draft", value: draftEvents, color: "var(--primary)" },
+      { label: "Cancelled", value: cancelledEvents, color: "var(--destructive)" },
+    ],
+    eventCategories: buildCategoryBars(eventList.map((e) => e.category)),
+    health: {
+      activeAccountRate,
+      eventPublishRate,
+      bookingConfirmRate,
+      ticketCheckInRate,
+    },
+    recentActivity: recentFeed.map((item) => ({
+      id: item.id,
+      action: item.action,
+      target: item.target,
+      actorName: item.actorName,
+      detail: item.detail,
+      at: item.at,
+    })),
+  };
+
+  return <OverviewDashboard data={dashboardData} />;
 }

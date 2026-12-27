@@ -1,28 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Check,
-  ChevronsUpDown,
-  Heart,
+  ArrowLeftRight,
   LogOut,
-  Menu,
-  Moon,
-  Sun,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from "lucide-react";
 
 import { logoutAction } from "@/app/login/actions";
-import { BrandMark } from "@/components/layout/brand-mark";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { platformForPath, platforms, type Platform } from "@/lib/platforms";
+import { ConsoleTopbar, type CommandItem, type TopbarUser } from "@/components/layout/topbar";
+import {
+  platformForPath,
+  platforms,
+  type NavItem,
+  type Platform,
+  type PlatformId,
+} from "@/lib/platforms";
 import { cn } from "@/lib/utils";
 
-import { type ConsoleAccess, type ConsolePermission, type PublicEventisSettings } from "@/lib/eventis/console-settings";
+import {
+  type ConsoleAccess,
+  type ConsolePermission,
+  type PublicEventisSettings,
+} from "@/lib/eventis/console-settings";
+
+const SIDEBAR_STORAGE_KEY = "eventis-admin-sidebar-collapsed";
 
 const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/activity": ["activity:read", "audit:read"],
@@ -36,9 +42,10 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/manual-payments": ["subscriptions:activate"],
   "/eventis/manual-payments/methods": ["catalog:manage"],
   "/eventis/automatic-payments": ["payments:subscriptions:manage"],
-  "/eventis/payment-settings": ["payments:subscriptions:manage"],
+  "/eventis/payment-settings": ["payments:subscriptions:manage", "catalog:manage"],
   "/eventis/organisers": ["users:read", "organisers:verify", "promotions:manage", "subscriptions:activate"],
   "/eventis/organisers/applications": ["organisers:verify", "subscriptions:activate"],
+  "/eventis/organisers/renewals": ["subscriptions:activate", "organisers:verify"],
   "/eventis/moderation": ["reports:manage"],
   "/eventis/audit": ["audit:read"],
   "/eventis/chat": ["chat:view", "chat:groups:view", "chat:direct:view", "chat:reports:view"],
@@ -52,10 +59,30 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/live/withdrawals": ["live:withdrawals:manage"],
 };
 
-interface ShellUser {
-  name: string;
-  phone: string;
-  roles: string[];
+function canAccessNavItem(
+  platformId: PlatformId,
+  item: NavItem,
+  consoleAccess: ConsoleAccess | null,
+): boolean {
+  if (!consoleAccess || consoleAccess.unrestricted) return true;
+  if (platformId === "find-love") return consoleAccess.permissions.includes("findlove:manage");
+  const required = eventisAccess[item.href];
+  if (!required) return item.href !== "/eventis/bookings";
+  return item.href === "/eventis/installments"
+    ? required.every((permission) => consoleAccess.permissions.includes(permission))
+    : required.some((permission) => consoleAccess.permissions.includes(permission));
+}
+
+interface NavGroup {
+  key: string;
+  label: string;
+  items: NavItem[];
+}
+
+interface RailTooltip {
+  label: string;
+  top: number;
+  left: number;
 }
 
 export function ConsoleShell({
@@ -64,40 +91,134 @@ export function ConsoleShell({
   consoleAccess,
   eventisSettings,
   pendingLiveHostRequests,
+  pendingOrganiserApplications,
+  pendingOrganiserRenewals,
   children,
 }: {
-  user: ShellUser;
+  user: TopbarUser;
   mock: boolean;
   consoleAccess: ConsoleAccess | null;
   eventisSettings: PublicEventisSettings | null;
   pendingLiveHostRequests?: number;
+  pendingOrganiserApplications?: number;
+  pendingOrganiserRenewals?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const platform = platformForPath(pathname);
-  const platformName = platform.id === "eventis" ? eventisSettings?.displayName ?? platform.name : platform.name;
-  const navigation = platform.nav.filter((item) => {
-    if (!consoleAccess || consoleAccess.unrestricted) return true;
-    if (platform.id === "find-love") return consoleAccess.permissions.includes("findlove:manage");
-    const required = eventisAccess[item.href];
-    if (!required) return item.href !== "/eventis/bookings";
-    return item.href === "/eventis/installments"
-      ? required.every((permission) => consoleAccess.permissions.includes(permission))
-      : required.some((permission) => consoleAccess.permissions.includes(permission));
-  });
+  const platformName =
+    platform.id === "eventis" ? eventisSettings?.displayName ?? platform.name : platform.name;
+
+  const navigation = useMemo(
+    () => platform.nav.filter((item) => canAccessNavItem(platform.id, item, consoleAccess)),
+    [platform, consoleAccess],
+  );
+
+  const visibleHrefs = useMemo(
+    () => new Set(navigation.map((item) => item.href)),
+    [navigation],
+  );
+
+  const liveBadgeCounts = useMemo<Record<string, number | undefined>>(
+    () => ({
+      "/eventis/live/host-requests": pendingLiveHostRequests,
+      "/eventis/organisers/applications": pendingOrganiserApplications,
+      "/eventis/organisers/renewals": pendingOrganiserRenewals,
+    }),
+    [pendingLiveHostRequests, pendingOrganiserApplications, pendingOrganiserRenewals],
+  );
+
+  const commandItems = useMemo<CommandItem[]>(() => {
+    const entries: CommandItem[] = [];
+    for (const candidate of Object.values(platforms)) {
+      const candidateName =
+        candidate.id === "eventis"
+          ? eventisSettings?.displayName ?? candidate.name
+          : candidate.name;
+      for (const item of candidate.nav) {
+        if (!canAccessNavItem(candidate.id, item, consoleAccess)) continue;
+        const count = liveBadgeCounts[item.href] ?? item.count;
+        entries.push({
+          platformId: candidate.id,
+          platformName: candidateName,
+          item,
+          count,
+        });
+      }
+    }
+    return entries;
+  }, [consoleAccess, eventisSettings?.displayName, liveBadgeCounts]);
+
+  const canSwitchPlatform = useMemo(() => {
+    const ids = new Set(commandItems.map((entry) => entry.platformId));
+    return ids.size > 1;
+  }, [commandItems]);
+
   const [openAt, setOpenAt] = useState<string | null>(null);
   const menuOpen = openAt === pathname;
   const setMenuOpen = (open: boolean) => setOpenAt(open ? pathname : null);
 
+  const [collapsed, setCollapsed] = useState(false);
+  const [tooltip, setTooltip] = useState<RailTooltip | null>(null);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (stored === "1") {
+        const id = requestAnimationFrame(() => setCollapsed(true));
+        return () => cancelAnimationFrame(id);
+      }
+    } catch {}
+  }, []);
+
+  function toggleCollapsed() {
+    setTooltip(null);
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }
+
+  const isSearchPage = pathname === "/eventis/search" || pathname.startsWith("/eventis/search/");
+
   const current =
     [...platform.nav]
       .reverse()
-      .find(
-        (item) =>
-          pathname === item.href || pathname.startsWith(`${item.href}/`),
-      ) ?? platform.nav[0];
+      .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`)) ??
+    platform.nav[0];
+
+  const activeNavHref = isSearchPage ? null : current.href;
+
+  const groups = useMemo<NavGroup[]>(() => {
+    const result: NavGroup[] = [];
+    for (const item of navigation) {
+      const label = item.section ?? "General";
+      const key = `${platform.id}:${label}`;
+      const existing = result[result.length - 1];
+      if (existing && existing.key === key) {
+        existing.items.push(item);
+      } else {
+        result.push({ key, label, items: [item] });
+      }
+    }
+    return result;
+  }, [navigation, platform.id]);
+
+  function showRailTooltip(event: React.MouseEvent<HTMLElement>, label: string) {
+    if (!collapsed) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+  }
 
   const findLove = platform.id === "find-love";
+  const otherPlatform = findLove ? platforms.eventis : platforms["find-love"];
 
   useEffect(() => {
     document.documentElement.classList.toggle("find-love", findLove);
@@ -105,15 +226,10 @@ export function ConsoleShell({
   }, [findLove]);
 
   return (
-    <div
-      className={cn(
-        "min-h-screen bg-background lg:grid lg:grid-cols-[260px_1fr]",
-        findLove && "find-love",
-      )}
-    >
+    <div className={cn("console-canvas min-h-screen", findLove && "find-love")}>
       {menuOpen ? (
         <div
-          className="fixed inset-0 z-30 bg-overlay lg:hidden"
+          className="fixed inset-0 z-30 bg-overlay backdrop-blur-[1px] lg:hidden"
           onClick={() => setMenuOpen(false)}
           aria-hidden
         />
@@ -121,279 +237,288 @@ export function ConsoleShell({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-border bg-card px-3 py-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-border/80 bg-surface/80 backdrop-blur-2xl transition-[transform,width] duration-200 lg:z-30 lg:translate-x-0",
+          collapsed ? "w-[256px] lg:w-[72px]" : "w-[256px]",
           menuOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex items-center justify-between px-2 pb-4">
-          <div className="flex items-center gap-2.5">
-            {findLove ? (
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                <Heart className="h-4 w-4" aria-hidden />
-              </span>
-            ) : (
-              <BrandMark />
-            )}
-            <div className="leading-tight">
-              <p className="text-base font-bold tracking-tight">
-                {findLove ? "find love" : "eventis"}
-              </p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Console
-              </p>
+        <div
+          className={cn(
+            "flex h-[68px] shrink-0 items-center gap-2 border-b border-border",
+            collapsed ? "px-3.5 lg:justify-center lg:px-2" : "px-3.5",
+          )}
+        >
+          {canSwitchPlatform ? (
+            <div className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
+              <PlatformToggle platform={platform} onSelect={() => setMenuOpen(false)} />
             </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 lg:hidden"
+          ) : (
+            <div className={cn("flex-1", collapsed && "lg:hidden")} />
+          )}
+
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onMouseEnter={(event) =>
+              showRailTooltip(event, collapsed ? "Expand sidebar" : "Collapse sidebar")
+            }
+            onMouseLeave={() => setTooltip(null)}
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden />
+            ) : (
+              <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMenuOpen(false)}
             aria-label="Close navigation"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
           >
-            <X className="h-4 w-4" />
-          </Button>
+            <X className="h-4 w-4" aria-hidden />
+          </button>
         </div>
 
-        <PlatformSwitcher platform={platform} />
+        {collapsed && canSwitchPlatform ? (
+          <div className="hidden border-b border-border/60 py-2.5 lg:flex lg:justify-center">
+            <Link
+              href={otherPlatform.basePath}
+              aria-label={`Switch to ${otherPlatform.name}`}
+              onMouseEnter={(event) =>
+                showRailTooltip(event, `Switch to ${otherPlatform.name}`)
+              }
+              onMouseLeave={() => setTooltip(null)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-card text-muted-foreground ring-1 ring-border/70 transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeftRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+        ) : null}
 
         <nav
           aria-label={`${platformName} navigation`}
-          className="mt-4 flex-1 space-y-0.5 overflow-y-auto"
+          className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4"
+          onScroll={() => setTooltip(null)}
         >
-          {navigation.map((item, index) => {
-            const active = current.href === item.href;
-            const Icon = item.icon;
-            const count =
-              item.href === "/eventis/live/host-requests" ? pendingLiveHostRequests ?? item.count : item.count;
-            const showSectionHeader = item.section && navigation[index - 1]?.section !== item.section;
-            return (
-              <div key={item.href}>
-                {showSectionHeader ? (
-                  <p className="mt-3 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/70">
-                    {item.section}
-                  </p>
-                ) : null}
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-primary-soft text-primary ring-1 ring-inset ring-primary/10"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {count ? (
-                    <span
+          {groups.map((group, groupIndex) => (
+            <div
+              key={group.key}
+              className={cn(
+                groupIndex > 0 && "mt-5",
+                collapsed && groupIndex > 0 && "lg:mt-3 lg:border-t lg:border-border/50 lg:pt-3",
+              )}
+            >
+              <p
+                className={cn(
+                  "mb-1.5 px-2.5 text-[11px] font-semibold tracking-[0.04em] text-muted-foreground/65",
+                  collapsed && "lg:hidden",
+                )}
+              >
+                {group.label}
+              </p>
+
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = activeNavHref === item.href;
+                  const Icon = item.icon;
+                  const count = liveBadgeCounts[item.href] ?? item.count;
+                  const isNested = Boolean(item.parentHref && visibleHrefs.has(item.parentHref));
+
+                  return (
+                    <div
+                      key={item.href}
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                        active ? "bg-white/20" : "bg-primary-soft text-primary",
+                        isNested && !collapsed && "ml-[19px] border-l border-border/70 pl-2.5",
+                        isNested && collapsed && "ml-[19px] border-l border-border/70 pl-2.5 lg:ml-0 lg:border-l-0 lg:pl-0",
                       )}
-                      title="Pending review"
                     >
-                      {count}
-                    </span>
-                  ) : null}
-                  {!mock && item.status === "unavailable" ? (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                        active ? "bg-white/20" : "bg-muted",
-                      )}
-                      title="Needs backend support"
-                    >
-                      API
-                    </span>
-                  ) : null}
-                </Link>
+                      <Link
+                        href={item.href}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setTooltip(null);
+                        }}
+                        onMouseEnter={(event) => showRailTooltip(event, item.label)}
+                        onMouseLeave={() => setTooltip(null)}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-all",
+                          collapsed && "lg:mx-auto lg:h-10 lg:w-10 lg:justify-center lg:px-0",
+                          active
+                            ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-border/90"
+                            : "font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                        )}
+                      >
+                        {active ? (
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary",
+                              collapsed && "lg:-left-3 lg:h-5",
+                            )}
+                          />
+                        ) : null}
+
+                        <span className="relative inline-flex shrink-0 items-center justify-center">
+                          <Icon
+                            className={cn(
+                              "h-[16px] w-[16px] shrink-0 transition-colors",
+                              active
+                                ? "text-primary"
+                                : "text-muted-foreground/75 group-hover:text-foreground",
+                            )}
+                            aria-hidden
+                          />
+                          {collapsed && count ? (
+                            <span className="absolute -right-1 -top-1 hidden h-2 w-2 rounded-full bg-primary ring-2 ring-surface lg:block" />
+                          ) : null}
+                        </span>
+
+                        <span className={cn("flex-1 truncate", collapsed && "lg:hidden")}>
+                          {item.label}
+                        </span>
+
+                        {count ? (
+                          <span
+                            className={cn(
+                              "rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground",
+                              collapsed && "lg:hidden",
+                            )}
+                            title="Pending review"
+                          >
+                            {count > 99 ? "99+" : count}
+                          </span>
+                        ) : null}
+
+                        {!mock && item.status === "unavailable" ? (
+                          <span
+                            className={cn(
+                              "rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground",
+                              collapsed && "lg:hidden",
+                            )}
+                            title="Needs backend support"
+                          >
+                            API
+                          </span>
+                        ) : null}
+                      </Link>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </nav>
 
-        {mock ? (
-          <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-warning">
-            <span className="font-semibold">Sample mode:</span> connect the Eventis API for live data.
-          </p>
-        ) : null}
+        <div className="border-t border-border/80 px-3 py-3">
+          {mock ? (
+            <div
+              className={cn(
+                "mb-2 flex items-center gap-2 rounded-xl border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[11px] font-medium text-warning",
+                collapsed && "lg:hidden",
+              )}
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+              <span className="truncate">Sample mode</span>
+            </div>
+          ) : null}
+
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              aria-label="Log out"
+              onMouseEnter={(event) => showRailTooltip(event, "Log out")}
+              onMouseLeave={() => setTooltip(null)}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive",
+                collapsed && "lg:mx-auto lg:h-10 lg:w-10 lg:justify-center lg:px-0",
+              )}
+            >
+              <LogOut className="h-[16px] w-[16px] shrink-0" aria-hidden />
+              <span className={cn(collapsed && "lg:hidden")}>Log out</span>
+            </button>
+          </form>
+        </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-xl sm:px-7">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="secondary"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">
-                {platformName}
-              </p>
-              <h1 className="truncate text-lg font-bold leading-tight sm:text-xl">
-                {current.label}
-              </h1>
-            </div>
-          </div>
+      {collapsed && tooltip ? (
+        <div
+          role="tooltip"
+          style={{ top: tooltip.top, left: tooltip.left }}
+          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl lg:block"
+        >
+          {tooltip.label}
+        </div>
+      ) : null}
 
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <div className="hidden items-center gap-2.5 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-3 sm:flex">
-              <Avatar name={user.name} className="h-8 w-8" />
-              <div className="leading-tight">
-                <p className="max-w-[140px] truncate text-sm font-semibold">
-                  {user.name}
-                </p>
-                <p className="text-[11px] capitalize text-muted-foreground">
-                  {user.roles.includes("admin")
-                    ? "Administrator"
-                    : user.roles.join(", ")}
-                </p>
-              </div>
-            </div>
-            <form action={logoutAction}>
-              <Button
-                type="submit"
-                variant="secondary"
-                size="icon"
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </form>
-          </div>
-        </header>
+      <div
+        className={cn(
+          "flex min-h-screen min-w-0 flex-col transition-[margin] duration-200",
+          collapsed ? "lg:ml-[72px]" : "lg:ml-[256px]",
+        )}
+      >
+        <ConsoleTopbar
+          platform={platform}
+          current={current}
+          pathname={pathname}
+          user={user}
+          pendingLiveHostRequests={pendingLiveHostRequests}
+          commandItems={commandItems}
+          onOpenMobileNav={() => setMenuOpen(true)}
+        />
 
-        <main className="flex-1 px-4 py-7 sm:px-7 lg:px-8">
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {!findLove && eventisSettings?.announcement ? (
-            <p className="mb-5 rounded-xl border border-border bg-surface p-4 text-sm">{eventisSettings.announcement}</p>
-          ) : null}
-          {children}
-          {!findLove && eventisSettings?.supportEmail ? (
-            <p className="mt-6 text-sm text-muted-foreground">
-              Support <a className="text-primary underline" href={`mailto:${eventisSettings.supportEmail}`}>{eventisSettings.supportEmail}</a>
+            <p className="glass-panel mb-5 rounded-2xl border p-4 text-sm">
+              {eventisSettings.announcement}
             </p>
           ) : null}
+          {children}
         </main>
       </div>
     </div>
   );
 }
 
-function PlatformSwitcher({ platform }: { platform: Platform }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) =>
-      event.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
+function PlatformToggle({
+  platform,
+  onSelect,
+}: {
+  platform: Platform;
+  onSelect: () => void;
+}) {
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Switch dashboard"
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left hover:bg-muted"
-      >
-        <span className="min-w-0">
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Dashboard
-          </span>
-          <span className="block truncate text-sm font-semibold">
-            {platform.name}
-          </span>
-        </span>
-        <ChevronsUpDown
-          className="h-4 w-4 shrink-0 text-muted-foreground"
-          aria-hidden
-        />
-      </button>
-
-      {open ? (
-        <ul
-          role="listbox"
-          aria-label="Dashboards"
-          className="absolute inset-x-0 top-full z-10 mt-1.5 rounded-xl border border-border bg-card p-1 shadow-2xl"
-        >
-          {Object.values(platforms).map((item) => (
-            <li
-              key={item.id}
-              role="option"
-              aria-selected={item.id === platform.id}
-            >
-              <Link
-                href={item.basePath}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-muted"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    {item.name}
-                    {!item.enabled ? <Badge tone="warning">Soon</Badge> : null}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {item.tagline}
-                  </span>
-                </span>
-                {item.id === platform.id ? (
-                  <Check className="h-4 w-4 text-primary" aria-hidden />
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() =>
-      setDark(document.documentElement.classList.contains("dark")),
-    );
-    return () => cancelAnimationFrame(id);
-  }, []);
-
-  function toggle() {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("eventis-admin-theme", next ? "dark" : "light");
-    } catch {}
-    setDark(next);
-  }
-
-  return (
-    <Button
-      variant="secondary"
-      size="icon"
-      onClick={toggle}
-      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+    <div
+      role="tablist"
+      aria-label="Switch dashboard"
+      className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-background/80 p-1"
     >
-      {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-    </Button>
+      {Object.values(platforms).map((item) => {
+        const selected = item.id === platform.id;
+        const dotColor = item.id === "find-love" ? "bg-[#ff1f6b]" : "bg-[#f5b82e]";
+        return (
+          <Link
+            key={item.id}
+            href={item.basePath}
+            role="tab"
+            aria-selected={selected}
+            onClick={onSelect}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all",
+              selected
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotColor)} aria-hidden />
+            <span className="truncate">{item.name}</span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
