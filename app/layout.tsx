@@ -32,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${nunito.variable} dark h-full`}
+      className={`${nunito.variable} ${nunito.className} dark h-full`}
       suppressHydrationWarning
     >
       <head>

@@ -18,12 +18,23 @@ export interface Membership {
   planId: string;
   permissions: Permissions;
 }
+export interface MemberPhoto {
+  id: string;
+  url: string;
+  type: "profile" | "gallery";
+  status: string;
+  uploadedAt?: string;
+}
 export interface Member {
   verificationId?: string;
   hasDocumentBack?: boolean;
   id: string;
   name: string;
   username: string;
+  avatarUrl?: string | null;
+  photos?: string[];
+  photoItems?: MemberPhoto[];
+  createdAt?: string;
   country: string;
   dob: string;
   chosenTier?: Tier;

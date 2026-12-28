@@ -1,17 +1,17 @@
-import { requireAdmin } from "@/lib/session";
-import { apiFetch, toResult } from "@/lib/api";
-import type { NotificationTemplate } from "@/lib/find-love/types";
-import { USE_MOCK_DATA } from "@/lib/config";
-import { ErrorState } from "@/components/ui/states";
 import type { Metadata } from "next";
 
 import { NotificationsView } from "@/components/find-love/notifications-view";
+import { ErrorState } from "@/components/ui/states";
+import { apiFetch, toResult } from "@/lib/api";
+import { USE_MOCK_DATA } from "@/lib/config";
 import { getFindLoveStore } from "@/lib/find-love/store";
+import type { NotificationTemplate } from "@/lib/find-love/types";
+import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Notifications & Reminders — FindLove Admin",
+  title: "Notifications — Find Love",
   description:
-    "Configure automated installment reminders, verification notices, and safety announcements.",
+    "Manage automated member notification templates and delivery status.",
 };
 
 export default async function FindLoveNotificationsPage() {
@@ -27,20 +27,23 @@ export default async function FindLoveNotificationsPage() {
           stats: { sent: number; deliveryRate: string; reminders: number };
         }>("/admin/findlove/notifications", { token }),
       );
-  if (!result.ok)
+  if (!result.ok) {
     return (
-      <ErrorState title="Could not load notifications" message={result.error} />
+      <ErrorState
+        title="Could not load notifications"
+        message={result.error}
+      />
     );
+  }
 
   return (
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
-        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Notifications & Reminders
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Notifications
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Configure automated member notices for installment due dates, overdue
-          grace periods, verification results, and subscription renewals.
+          Review automated templates for verification outcomes, payments, and renewals.
         </p>
       </div>
 

@@ -21,7 +21,8 @@ export interface ManualPaymentMethod {
   provider: ManualPaymentProvider;
   platform: ManualPaymentMethodPlatform;
   account_name: string | null;
-  phone_number: string;
+  momo_code: string | null;
+  phone_number: string | null;
   instructions: string | null;
   currency: string;
   is_active: boolean;
@@ -48,7 +49,8 @@ export interface ManualPaymentSubmission {
   payment_method: {
     provider: ManualPaymentProvider;
     account_name: string | null;
-    phone_number: string;
+    momo_code?: string | null;
+    phone_number: string | null;
   };
   receipt_upload_id: string;
   reviewed_at: string | null;

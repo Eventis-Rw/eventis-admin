@@ -301,6 +301,35 @@ export interface AdminLiveRoomsPayload {
   };
 }
 
+export interface AdminLiveParticipant {
+  identity: string;
+  userId: string | null;
+  name: string;
+  avatarUrl: string | null;
+  email: string | null;
+  phone: string | null;
+  role: "host" | "cohost" | "viewer" | "caller";
+  canPublish: boolean;
+  canPublishData: boolean;
+  joinedAt: string | null;
+  isPublishingAudio: boolean;
+  isPublishingVideo: boolean;
+}
+
+export interface AdminLiveRoomDetails {
+  room: {
+    id: string;
+    kind: "broadcast" | "call";
+    title: string;
+    mode: "video" | "voice";
+    host: { id: string; name: string; avatar?: string } | null;
+    startedAt: string | null;
+    chatEnabled: boolean;
+    blockedUserIds: string[];
+  };
+  participants: AdminLiveParticipant[];
+}
+
 export interface AdminChatExtrasPayload {
   calls: {
     id: string;

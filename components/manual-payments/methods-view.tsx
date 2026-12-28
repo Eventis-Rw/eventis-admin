@@ -46,6 +46,7 @@ type Draft = {
   provider: ManualPaymentProvider;
   platform: ManualPaymentMethodPlatform;
   account_name: string;
+  momo_code: string;
   phone_number: string;
   instructions: string;
   currency: string;
@@ -58,6 +59,7 @@ function emptyDraft(platform: ManualPaymentMethodPlatform): Draft {
     provider: "mtn_momo",
     platform,
     account_name: "",
+    momo_code: "",
     phone_number: "",
     instructions: "",
     currency: "RWF",
@@ -71,7 +73,8 @@ function toDraft(method: ManualPaymentMethod): Draft {
     provider: method.provider,
     platform: method.platform,
     account_name: method.account_name ?? "",
-    phone_number: method.phone_number,
+    momo_code: method.momo_code ?? "",
+    phone_number: method.phone_number ?? "",
     instructions: method.instructions ?? "",
     currency: method.currency,
     is_active: method.is_active,
@@ -96,20 +99,23 @@ export function ManualPaymentMethodsView({
 
   function submitDraft(draft: Draft) {
     setFormError("");
+    const momoCode = draft.momo_code.trim() || null;
+    const phoneNumber = draft.phone_number.trim() || null;
+    if (!momoCode && !phoneNumber) {
+      setFormError("Provide a MoMo code, a phone number, or both.");
+      return;
+    }
     const payload = {
       provider: draft.provider,
       platform: draft.platform,
       account_name: draft.account_name.trim() || null,
-      phone_number: draft.phone_number.trim(),
+      momo_code: momoCode,
+      phone_number: phoneNumber,
       instructions: draft.instructions.trim() || null,
       currency: draft.currency.trim() || "RWF",
       is_active: draft.is_active,
       display_order: draft.display_order,
     };
-    if (!payload.phone_number) {
-      setFormError("Phone number is required.");
-      return;
-    }
     startTransition(async () => {
       const result =
         editing && editing !== "new"
@@ -185,6 +191,7 @@ export function ManualPaymentMethodsView({
                 <Th>Provider</Th>
                 <Th>Platform</Th>
                 <Th>Account name</Th>
+                <Th>MoMo code</Th>
                 <Th>Phone number</Th>
                 <Th>Order</Th>
                 <Th>Status</Th>
@@ -206,7 +213,8 @@ export function ManualPaymentMethodsView({
                     </Badge>
                   </Td>
                   <Td>{method.account_name ?? <span className="text-muted-foreground">—</span>}</Td>
-                  <Td className="tabular-nums">{method.phone_number}</Td>
+                  <Td className="tabular-nums">{method.momo_code ?? <span className="text-muted-foreground">—</span>}</Td>
+                  <Td className="tabular-nums">{method.phone_number ?? <span className="text-muted-foreground">—</span>}</Td>
                   <Td className="tabular-nums">{method.display_order}</Td>
                   <Td>
                     <Badge tone={method.is_active ? "success" : "neutral"} dot>
@@ -332,11 +340,18 @@ function MethodEditor({
             onChange={(event) => setDraft({ ...draft, account_name: event.target.value })}
           />
         </Field>
-        <Field label="Phone number">
+        <Field label="MoMo / Merchant code (optional)">
           <Input
-            required
+            maxLength={40}
+            placeholder="0202565"
+            value={draft.momo_code}
+            onChange={(event) => setDraft({ ...draft, momo_code: event.target.value })}
+          />
+        </Field>
+        <Field label="Phone number (optional)">
+          <Input
             maxLength={30}
-            placeholder="e.g. 0788 123 456"
+            placeholder="0788 123 456"
             value={draft.phone_number}
             onChange={(event) => setDraft({ ...draft, phone_number: event.target.value })}
           />

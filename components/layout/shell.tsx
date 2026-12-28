@@ -65,18 +65,13 @@ function canAccessNavItem(
   consoleAccess: ConsoleAccess | null,
 ): boolean {
   if (!consoleAccess || consoleAccess.unrestricted) return true;
+  if (item.href === "/eventis/staff") return false;
   if (platformId === "find-love") return consoleAccess.permissions.includes("findlove:manage");
   const required = eventisAccess[item.href];
   if (!required) return item.href !== "/eventis/bookings";
   return item.href === "/eventis/installments"
     ? required.every((permission) => consoleAccess.permissions.includes(permission))
     : required.some((permission) => consoleAccess.permissions.includes(permission));
-}
-
-interface NavGroup {
-  key: string;
-  label: string;
-  items: NavItem[];
 }
 
 interface RailTooltip {
@@ -119,14 +114,16 @@ export function ConsoleShell({
     [navigation],
   );
 
-  const liveBadgeCounts = useMemo<Record<string, number | undefined>>(
-    () => ({
+  const liveBadgeCounts = useMemo<Record<string, number | undefined>>(() => {
+    const organiserPending =
+      (pendingOrganiserApplications ?? 0) + (pendingOrganiserRenewals ?? 0);
+    return {
       "/eventis/live/host-requests": pendingLiveHostRequests,
+      "/eventis/organisers": organiserPending > 0 ? organiserPending : undefined,
       "/eventis/organisers/applications": pendingOrganiserApplications,
       "/eventis/organisers/renewals": pendingOrganiserRenewals,
-    }),
-    [pendingLiveHostRequests, pendingOrganiserApplications, pendingOrganiserRenewals],
-  );
+    };
+  }, [pendingLiveHostRequests, pendingOrganiserApplications, pendingOrganiserRenewals]);
 
   const commandItems = useMemo<CommandItem[]>(() => {
     const entries: CommandItem[] = [];
@@ -191,21 +188,6 @@ export function ConsoleShell({
     platform.nav[0];
 
   const activeNavHref = isSearchPage ? null : current.href;
-
-  const groups = useMemo<NavGroup[]>(() => {
-    const result: NavGroup[] = [];
-    for (const item of navigation) {
-      const label = item.section ?? "General";
-      const key = `${platform.id}:${label}`;
-      const existing = result[result.length - 1];
-      if (existing && existing.key === key) {
-        existing.items.push(item);
-      } else {
-        result.push({ key, label, items: [item] });
-      }
-    }
-    return result;
-  }, [navigation, platform.id]);
 
   function showRailTooltip(event: React.MouseEvent<HTMLElement>, label: string) {
     if (!collapsed) return;
@@ -301,117 +283,98 @@ export function ConsoleShell({
 
         <nav
           aria-label={`${platformName} navigation`}
-          className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4"
+          className={cn(
+            "sidebar-scroll flex-1 overflow-y-auto px-3",
+            findLove ? "py-5" : "py-4",
+          )}
           onScroll={() => setTooltip(null)}
         >
-          {groups.map((group, groupIndex) => (
-            <div
-              key={group.key}
-              className={cn(
-                groupIndex > 0 && "mt-5",
-                collapsed && groupIndex > 0 && "lg:mt-3 lg:border-t lg:border-border/50 lg:pt-3",
-              )}
-            >
-              <p
-                className={cn(
-                  "mb-1.5 px-2.5 text-[11px] font-semibold tracking-[0.04em] text-muted-foreground/65",
-                  collapsed && "lg:hidden",
-                )}
-              >
-                {group.label}
-              </p>
+          <div
+            className={cn(
+              findLove && !collapsed
+                ? "flex min-h-full max-h-[720px] flex-col justify-between"
+                : "space-y-0.5",
+            )}
+          >
+            {navigation.map((item) => {
+              const active = activeNavHref === item.href;
+              const Icon = item.icon;
+              const count = liveBadgeCounts[item.href] ?? item.count;
+              const isNested = Boolean(item.parentHref && visibleHrefs.has(item.parentHref));
 
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const active = activeNavHref === item.href;
-                  const Icon = item.icon;
-                  const count = liveBadgeCounts[item.href] ?? item.count;
-                  const isNested = Boolean(item.parentHref && visibleHrefs.has(item.parentHref));
-
-                  return (
-                    <div
-                      key={item.href}
-                      className={cn(
-                        isNested && !collapsed && "ml-[19px] border-l border-border/70 pl-2.5",
-                        isNested && collapsed && "ml-[19px] border-l border-border/70 pl-2.5 lg:ml-0 lg:border-l-0 lg:pl-0",
-                      )}
-                    >
-                      <Link
-                        href={item.href}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setTooltip(null);
-                        }}
-                        onMouseEnter={(event) => showRailTooltip(event, item.label)}
-                        onMouseLeave={() => setTooltip(null)}
-                        aria-current={active ? "page" : undefined}
+              return (
+                <div
+                  key={item.href}
+                  className={cn(
+                    isNested && !collapsed && "ml-[19px] border-l border-border/70 pl-2.5",
+                    isNested && collapsed && "ml-[19px] border-l border-border/70 pl-2.5 lg:ml-0 lg:border-l-0 lg:pl-0",
+                  )}
+                >
+                  <Link
+                    href={item.href}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTooltip(null);
+                    }}
+                    onMouseEnter={(event) => showRailTooltip(event, item.label)}
+                    onMouseLeave={() => setTooltip(null)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "group relative flex items-center gap-3 rounded-xl px-2.5 text-[15px] transition-colors",
+                      findLove ? "py-3" : "py-2.5",
+                      collapsed && "lg:mx-auto lg:h-10 lg:w-10 lg:justify-center lg:px-0",
+                      active
+                        ? "font-semibold text-primary"
+                        : "font-medium text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span className="relative inline-flex shrink-0 items-center justify-center">
+                      <Icon
                         className={cn(
-                          "group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-all",
-                          collapsed && "lg:mx-auto lg:h-10 lg:w-10 lg:justify-center lg:px-0",
+                          "h-[18px] w-[18px] shrink-0 transition-colors",
                           active
-                            ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-border/90"
-                            : "font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                            ? "text-primary"
+                            : "text-muted-foreground/75 group-hover:text-foreground",
                         )}
+                        aria-hidden
+                      />
+                      {collapsed && count ? (
+                        <span className="absolute -right-1 -top-1 hidden h-2 w-2 rounded-full bg-primary ring-2 ring-surface lg:block" />
+                      ) : null}
+                    </span>
+
+                    <span className={cn("flex-1 truncate", collapsed && "lg:hidden")}>
+                      {item.label}
+                    </span>
+
+                    {count ? (
+                      <span
+                        className={cn(
+                          "rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground",
+                          collapsed && "lg:hidden",
+                        )}
+                        title="Pending review"
                       >
-                        {active ? (
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary",
-                              collapsed && "lg:-left-3 lg:h-5",
-                            )}
-                          />
-                        ) : null}
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    ) : null}
 
-                        <span className="relative inline-flex shrink-0 items-center justify-center">
-                          <Icon
-                            className={cn(
-                              "h-[16px] w-[16px] shrink-0 transition-colors",
-                              active
-                                ? "text-primary"
-                                : "text-muted-foreground/75 group-hover:text-foreground",
-                            )}
-                            aria-hidden
-                          />
-                          {collapsed && count ? (
-                            <span className="absolute -right-1 -top-1 hidden h-2 w-2 rounded-full bg-primary ring-2 ring-surface lg:block" />
-                          ) : null}
-                        </span>
-
-                        <span className={cn("flex-1 truncate", collapsed && "lg:hidden")}>
-                          {item.label}
-                        </span>
-
-                        {count ? (
-                          <span
-                            className={cn(
-                              "rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground",
-                              collapsed && "lg:hidden",
-                            )}
-                            title="Pending review"
-                          >
-                            {count > 99 ? "99+" : count}
-                          </span>
-                        ) : null}
-
-                        {!mock && item.status === "unavailable" ? (
-                          <span
-                            className={cn(
-                              "rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground",
-                              collapsed && "lg:hidden",
-                            )}
-                            title="Needs backend support"
-                          >
-                            API
-                          </span>
-                        ) : null}
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+                    {!mock && item.status === "unavailable" ? (
+                      <span
+                        className={cn(
+                          "rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground",
+                          collapsed && "lg:hidden",
+                        )}
+                        title="Needs backend support"
+                      >
+                        API
+                      </span>
+                    ) : null}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="border-t border-border/80 px-3 py-3">
@@ -434,11 +397,11 @@ export function ConsoleShell({
               onMouseEnter={(event) => showRailTooltip(event, "Log out")}
               onMouseLeave={() => setTooltip(null)}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive",
+                "flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive",
                 collapsed && "lg:mx-auto lg:h-10 lg:w-10 lg:justify-center lg:px-0",
               )}
             >
-              <LogOut className="h-[16px] w-[16px] shrink-0" aria-hidden />
+              <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden />
               <span className={cn(collapsed && "lg:hidden")}>Log out</span>
             </button>
           </form>
@@ -508,7 +471,7 @@ function PlatformToggle({
             aria-selected={selected}
             onClick={onSelect}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all",
+              "flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[12.5px] font-semibold transition-all",
               selected
                 ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
                 : "text-muted-foreground hover:text-foreground",

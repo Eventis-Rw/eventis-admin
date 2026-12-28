@@ -1,24 +1,26 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { ChatConversationsTable } from "@/components/eventis/chat-conversations-table";
-import { ChatExtrasPanel } from "@/components/eventis/chat-extras-panel";
-import { ChatOverviewStats } from "@/components/eventis/chat-overview-stats";
+import { ChatsWorkspace } from "@/components/eventis/chats-workspace";
 import { ErrorState } from "@/components/ui/states";
-import { loadChatConversations, loadChatOverview } from "@/lib/eventis/chat-data";
+import {
+  loadAllChatConversations,
+  loadChatOverview,
+  loadChatReports,
+} from "@/lib/eventis/chat-data";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
 import type { ConsolePermission } from "@/lib/eventis/console-settings";
 import { loadChatExtras } from "@/lib/eventis/platform-data";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Chat Management" };
+export const metadata: Metadata = { title: "Chats" };
 
 export default async function ChatManagementPage() {
   const { token } = await requireAdmin();
-  const [overview, conversations, extras, access] = await Promise.all([
+  const [overview, conversations, extras, reports, access] = await Promise.all([
     loadChatOverview(token),
-    loadChatConversations(token, { limit: 200 }),
+    loadAllChatConversations(token),
     loadChatExtras(token),
+    loadChatReports(token),
     loadConsoleAccess(token),
   ]);
 
@@ -30,28 +32,26 @@ export default async function ChatManagementPage() {
   if (!conversations.ok) return <ErrorState message={conversations.error} />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Chat Management</h1>
-          <p className="text-sm text-muted-foreground">Direct messages and groups, from real backend data.</p>
-        </div>
-        <Link href="/eventis/chat/reports" className="text-sm font-semibold text-primary hover:underline">
-          View reports →
-        </Link>
-      </div>
-
-      <ChatOverviewStats overview={overview.data} />
-
-      <ChatConversationsTable
-        conversations={conversations.data.items}
-        canManage={has("chat:groups:manage") || has("chat:groups:suspend") || has("chat:groups:delete") || has("chat:members:manage")}
-        canSuspend={has("chat:groups:suspend")}
-        canDelete={has("chat:groups:delete")}
-        canManageMembers={has("chat:members:manage")}
-      />
-
-      {extras.ok ? <ChatExtrasPanel extras={extras.data} /> : null}
-    </div>
+    <ChatsWorkspace
+      overview={overview.data}
+      conversations={conversations.data.items}
+      extras={
+        extras.ok
+          ? extras.data
+          : { calls: [], polls: [], lists: [] }
+      }
+      reports={reports.ok ? reports.data : []}
+      permissions={{
+        canManage:
+          has("chat:groups:manage") ||
+          has("chat:groups:suspend") ||
+          has("chat:groups:delete") ||
+          has("chat:members:manage"),
+        canSuspend: has("chat:groups:suspend"),
+        canDelete: has("chat:groups:delete"),
+        canManageMembers: has("chat:members:manage"),
+        canManageReports: has("chat:moderation:manage"),
+      }}
+    />
   );
 }

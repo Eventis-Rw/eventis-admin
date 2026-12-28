@@ -1,35 +1,65 @@
 import type { Metadata } from "next";
 
-import { ReportsTable, type ReportRow } from "@/components/eventis/reports-table";
-import { BackendGap } from "@/components/ui/states";
-import { loadReports, loadUsers } from "@/lib/eventis/data";
+import { ModerationWorkspace } from "@/components/eventis/moderation-workspace";
+import { loadChatReports } from "@/lib/eventis/chat-data";
+import { loadConsoleAccess } from "@/lib/eventis/console-access";
+import type { ConsolePermission } from "@/lib/eventis/console-settings";
+import { loadAudit, loadUsers } from "@/lib/eventis/data";
+import {
+  loadEventReportsSafe,
+  loadModerationSummary,
+  normalizeModerationCases,
+} from "@/lib/eventis/moderation-data";
 import { fullName } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Reports & messages" };
+export const metadata: Metadata = { title: "Complaints" };
 
-export default async function Page() {
+const ENFORCEMENT_ACTION_PATTERN =
+  /report|comment\.delete|story\.delete|live\.(room|participant)|chat\.admin|suspend|delete|moderation|support_status|evidence/i;
+
+export default async function ModerationPage() {
   const { token, user } = await requireAdmin();
-  const reports = await loadReports();
 
-  if (!reports) {
-    return (
-      <BackendGap
-        title="Reports & messages is not available yet"
-        description="The API has no reports or support endpoint, and chat conversations are participant-only. That is good for privacy, so message content will not be exposed."
-        needs={[
-        "POST /support/reports (called by the mobile app) plus GET /admin/reports with status and target",
-        "PATCH /admin/reports/:id to resolve, dismiss or escalate",
-        "Metadata-only messaging issue flags; no access to private message bodies"
-      ]}
-      />
-    );
-  }
+  const [eventReportsRes, chatReportsRes, usersRes, summary, auditRes, access] =
+    await Promise.all([
+      loadEventReportsSafe(token),
+      loadChatReports(token),
+      loadUsers(token),
+      loadModerationSummary(token),
+      loadAudit().catch(() => null),
+      loadConsoleAccess(token),
+    ]);
 
-  const users = await loadUsers(token);
-  const names = new Map((users.ok ? users.data : []).map((item) => [item.id, fullName(item)]));
-  const rows: ReportRow[] = reports.map((report) => ({ ...report, reporterName: names.get(report.reporterId) ?? "Unknown user" }));
+  const unrestricted = !access || access.unrestricted;
+  const has = (permission: ConsolePermission) =>
+    unrestricted || Boolean(access?.permissions.includes(permission));
 
-  return <ReportsTable reports={rows} canManage={can(user, "reports:manage")} />;
+  const userNames = new Map(
+    (usersRes.ok ? usersRes.data : []).map((u) => [u.id, fullName(u)]),
+  );
+
+  const cases = normalizeModerationCases({
+    eventReports: eventReportsRes.ok ? eventReportsRes.data : [],
+    chatReports: chatReportsRes.ok ? chatReportsRes.data : [],
+    supportTickets: summary.supportTickets,
+    userNames,
+  });
+
+  const enforcementLog = (auditRes ?? [])
+    .filter((entry) => ENFORCEMENT_ACTION_PATTERN.test(entry.action))
+    .slice(0, 150);
+
+  return (
+    <ModerationWorkspace
+      cases={cases}
+      blocks={summary.blocks}
+      enforcementLog={enforcementLog}
+      permissions={{
+        canManageReports: can(user, "reports:manage") && has("reports:manage"),
+        canManageChatReports: has("chat:moderation:manage"),
+      }}
+    />
+  );
 }

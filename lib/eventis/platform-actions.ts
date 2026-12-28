@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { apiFetch, toResult } from "@/lib/api";
 import { USE_MOCK_DATA } from "@/lib/config";
 import type { EventisSettings } from "@/lib/eventis/console-settings";
-import type { AdminEventComment } from "@/lib/eventis/platform-data";
+import type {
+  AdminEventComment,
+  AdminLiveRoomDetails,
+} from "@/lib/eventis/platform-data";
 import { requireAdmin } from "@/lib/session";
 
 export type ActionResult<T = undefined> =
@@ -206,6 +209,62 @@ export async function forceEndLiveRoomAction(
     { reason: trimmed },
     ["/eventis/live", "/eventis/activity", "/eventis/audit"],
     "Live room ended immediately.",
+  );
+}
+
+export async function fetchLiveRoomDetailsAction(
+  roomId: string,
+): Promise<ActionResult<AdminLiveRoomDetails>> {
+  const { token } = await requireAdmin();
+  if (USE_MOCK_DATA) {
+    return { ok: false, message: "Switch to API mode to inspect live participants." };
+  }
+  const result = await toResult(() =>
+    apiFetch<AdminLiveRoomDetails>(
+      `/admin/live/rooms/${encodeURIComponent(roomId)}/participants`,
+      { token },
+    ),
+  );
+  if (!result.ok) return { ok: false, message: result.error };
+  return { ok: true, message: "Loaded", data: result.data };
+}
+
+export async function updateLiveRoomSettingsAction(
+  roomId: string,
+  patch: { chatEnabled?: boolean; title?: string },
+): Promise<ActionResult> {
+  return mutate(
+    `/admin/live/rooms/${encodeURIComponent(roomId)}`,
+    "PATCH",
+    patch,
+    ["/eventis/live", "/eventis/audit"],
+    patch.chatEnabled !== undefined
+      ? patch.chatEnabled
+        ? "Live chat enabled."
+        : "Live chat disabled."
+      : "Live room updated.",
+  );
+}
+
+export async function moderateLiveParticipantAction(
+  roomId: string,
+  identity: string,
+  action: "remove_from_stage" | "mute_chat" | "unmute_chat" | "kick" | "block",
+  reason?: string,
+): Promise<ActionResult> {
+  const labels: Record<typeof action, string> = {
+    remove_from_stage: "Removed from stage.",
+    mute_chat: "Participant muted in chat.",
+    unmute_chat: "Participant unmuted in chat.",
+    kick: "Participant removed from room.",
+    block: "Participant blocked from this live room.",
+  };
+  return mutate(
+    `/admin/live/rooms/${encodeURIComponent(roomId)}/participants/${encodeURIComponent(identity)}/moderate`,
+    "POST",
+    { action, ...(reason?.trim() ? { reason: reason.trim() } : {}) },
+    ["/eventis/live", "/eventis/audit"],
+    labels[action],
   );
 }
 

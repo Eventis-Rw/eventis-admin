@@ -50,10 +50,138 @@ export type PublicEventisSettings = {
   maintenanceMode?: boolean;
 };
 export type EventisSettings = PublicEventisSettings & { revision: number };
+export type AdminAccountProfile = {
+  id: string;
+  displayName: string | null;
+  email: string | null;
+  phone: string;
+  avatarUrl: string | null;
+  status: string;
+  consoleRoleId: string | null;
+  consoleRoleName: string | null;
+  unrestricted: boolean;
+  hasPassword: boolean;
+  activeSessions: number;
+  lastSeenAt: string | null;
+  createdAt: string;
+};
+
+export type ConsoleAdministrator = {
+  id: string;
+  displayName: string | null;
+  email?: string | null;
+  phone: string;
+  avatarUrl?: string | null;
+  status?: string;
+  consoleRoleId: string | null;
+  hasPassword?: boolean;
+  activeSessions?: number;
+  lastSeenAt?: string | null;
+  createdAt?: string;
+};
+
 export type ConsoleRoles = {
   roles: { id: string; name: string; permissions: ConsolePermission[] }[];
-  administrators: { id: string; displayName: string | null; phone: string; consoleRoleId: string | null }[];
+  administrators: ConsoleAdministrator[];
 };
+
+export interface StaffRolePreset {
+  id: string;
+  name: string;
+  summary: string;
+  permissions: ConsolePermission[];
+}
+
+export const EVENTIS_ROLE_PRESETS: StaffRolePreset[] = [
+  {
+    id: "operations-manager",
+    name: "Operations Manager",
+    summary: "Daily operations: users, events, stories, bookings, organisers, and live rooms.",
+    permissions: [
+      "users:read",
+      "activity:read",
+      "events:read",
+      "events:manage",
+      "stories:manage",
+      "bookings:read",
+      "organisers:verify",
+      "promotions:manage",
+      "subscriptions:activate",
+      "live:rooms:manage",
+    ],
+  },
+  {
+    id: "finance-billing",
+    name: "Finance & Billing",
+    summary: "Organiser renewals, payment verification, plans & VAT, installments, and booking refunds.",
+    permissions: [
+      "users:read",
+      "bookings:read",
+      "bookings:manage",
+      "organisers:verify",
+      "subscriptions:activate",
+      "catalog:manage",
+      "installments:manage",
+      "payments:subscriptions:manage",
+      "audit:read",
+    ],
+  },
+  {
+    id: "trust-safety",
+    name: "Trust & Safety",
+    summary: "Reports, chats, audited legal evidence & exports, live moderation, and account suspensions.",
+    permissions: [
+      "users:read",
+      "users:manage",
+      "activity:read",
+      "events:read",
+      "events:manage",
+      "stories:manage",
+      "reports:manage",
+      "chat:view",
+      "chat:direct:view",
+      "chat:groups:view",
+      "chat:groups:manage",
+      "chat:groups:suspend",
+      "chat:groups:delete",
+      "chat:members:manage",
+      "chat:reports:view",
+      "chat:reports:manage",
+      "chat:moderation:manage",
+      "chat:analytics:view",
+      "live:rooms:manage",
+      "audit:read",
+    ],
+  },
+  {
+    id: "customer-support",
+    name: "Customer Support",
+    summary: "Frontline helpdesk: view users, events, bookings, and triage reports.",
+    permissions: [
+      "users:read",
+      "activity:read",
+      "events:read",
+      "bookings:read",
+      "chat:view",
+      "chat:groups:view",
+      "chat:reports:view",
+    ],
+  },
+  {
+    id: "readonly-auditor",
+    name: "Read-Only Auditor",
+    summary: "Leadership and compliance visibility across activity, analytics, and audit logs with no edits.",
+    permissions: [
+      "users:read",
+      "activity:read",
+      "events:read",
+      "bookings:read",
+      "chat:view",
+      "chat:analytics:view",
+      "audit:read",
+    ],
+  },
+];
 
 export const organiserWorkflows = {
   verification: { title: "Business verification", endpoint: "/admin/business-verifications", permission: "organisers:verify" },

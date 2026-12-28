@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { apiFetch, toResult } from "@/lib/api";
+import { invalidateOrganiserQueueCounts } from "@/lib/eventis/organiser-counts";
 import { requireAdmin } from "@/lib/session";
 import type { Result } from "@/types";
 import type {
@@ -25,8 +26,11 @@ export interface ManualPaymentsFilter {
 }
 
 function revalidateReviewPaths() {
+  invalidateOrganiserQueueCounts();
   revalidatePath("/", "layout");
+  revalidatePath("/find-love/verification");
   revalidatePath("/find-love/manual-payments");
+  revalidatePath("/find-love/users");
   revalidatePath("/eventis/manual-payments");
   revalidatePath("/eventis/organisers/applications", "layout");
   revalidatePath("/eventis/organisers/renewals");

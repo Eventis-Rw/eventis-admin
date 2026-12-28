@@ -1,7 +1,10 @@
 "use client";
+
 import { useState } from "react";
+import { Crown, Users } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/overlay";
 import {
@@ -12,283 +15,475 @@ import {
   memberTier,
   money,
 } from "@/lib/find-love/membership-demo";
+import { cn } from "@/lib/utils";
 import {
   type ViewProps,
   Field,
   Reason,
-  Status,
-  TierBadge,
   MemberOptions,
-  formString,
 } from "./shared";
 
-export function Plans({ state, now, mutate, live }: ViewProps) {
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="inline-flex items-center gap-2.5 text-left text-sm font-medium text-foreground disabled:opacity-55"
+    >
+      <span
+        className={cn(
+          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
+          checked ? "border-primary bg-primary" : "border-border bg-surface",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-3.5 w-3.5 rounded-full transition-transform",
+            checked
+              ? "translate-x-[18px] bg-primary-foreground"
+              : "translate-x-[2px] bg-muted-foreground/70",
+          )}
+        />
+      </span>
+      {label ? <span>{label}</span> : null}
+    </button>
+  );
+}
+
+const PERIOD_LABEL: Record<Plan["period"], string> = {
+  week: "Weekly",
+  month: "Monthly",
+  year: "Yearly",
+};
+
+const TIER_META: Record<
+  Tier,
+  { title: string; summary: string; Icon: typeof Users }
+> = {
+  public: {
+    title: "Public",
+    summary: "Public discovery, basic filters, text & photo chat.",
+    Icon: Users,
+  },
+  private: {
+    title: "Private VIP",
+    summary: "Hidden from Public, priority discovery, calls, voice notes & passcode lock.",
+    Icon: Crown,
+  },
+};
+
+export function Plans({ state, now, mutate }: ViewProps) {
   const [editing, setEditing] = useState<Plan | null>(null);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [activeDraft, setActiveDraft] = useState(true);
+  const [reasonDraft, setReasonDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const activePlansCount = state.plans.filter((p) => p.active).length;
+
+  function openEdit(plan: Plan) {
+    setEditing(plan);
+    setPriceDraft(String(plan.price));
+    setActiveDraft(plan.active);
+    setReasonDraft("");
+  }
+
+  async function handleSavePlan(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!editing || saving) return;
+    const parsedPrice = Number(priceDraft);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1) return;
+    setSaving(true);
+    const ok = await mutate({
+      type: "plan",
+      id: editing.id,
+      price: Math.round(parsedPrice),
+      active: activeDraft,
+      reason: reasonDraft.trim() || "Updated plan pricing",
+    });
+    setSaving(false);
+    if (ok) setEditing(null);
+  }
+
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-primary/20 bg-primary-soft p-5 text-sm leading-relaxed">
-        <strong>
-          {live
-            ? "Shared membership catalog."
-            : "Aligned with the mobile catalog."}
-        </strong>{" "}
-        {live
-          ? "These are the live RWF prices stored in the backend for Public and Private VIP accounts. "
-          : "These RWF prices are placeholders awaiting business approval. "}
-        Both tiers are paid. Monthly means 30 days; yearly means 365 days. Price
-        and availability changes affect future checkouts immediately.
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Plans &amp; pricing
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage Public and Private VIP membership plans. Price changes apply to new checkouts immediately.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+          <span className="font-semibold text-foreground">{activePlansCount}</span>
+          <span>of {state.plans.length} plans active</span>
+        </div>
       </div>
+
+      {/* Tier Catalog Cards */}
       <div className="grid gap-5 lg:grid-cols-2">
         {(["public", "private"] as const).map((tier) => {
-          const tierMembers = state.members.filter(
-            (m) => memberTier(m) === tier,
-          );
+          const meta = TIER_META[tier];
+          const Icon = meta.Icon;
+          const tierMembers = state.members.filter((m) => memberTier(m) === tier);
           const activeCount = tierMembers.filter((m) =>
             activeMembership(m, now),
           ).length;
+          const tierPlans = state.plans.filter((p) => p.tier === tier);
+
           return (
-            <Card
-              key={tier}
-              className={
-                tier === "private"
-                  ? "border-[#F5B82E]/35"
-                  : "border-[#FF1F6B]/25"
-              }
-            >
-              <CardHeader
-                title={
-                  tier === "public"
-                    ? "Public membership (Paid standard)"
-                    : "Private VIP membership (Paid premium)"
-                }
-                description={
-                  tier === "public"
-                    ? "Lower fee · Discovers & connects with Public accounts only, basic filters, text/photo chat, Rose verified seal."
-                    : "Higher fee · Hidden from Public discovery, discovers everyone with priority, advanced filters, calls, voice notes, passcode lock & Gold verified seal."
-                }
-                action={
-                  <div className="flex flex-col items-end gap-1">
-                    <TierBadge tier={tier} />
-                    <span className="text-[11px] text-muted-foreground">
-                      {activeCount} active / {tierMembers.length} total
-                    </span>
+            <Card key={tier} className="overflow-hidden">
+              <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Icon
+                      className="h-4 w-4 shrink-0 text-muted-foreground"
+                      aria-hidden
+                    />
+                    <h2 className="text-base font-bold text-foreground">
+                      {meta.title}
+                    </h2>
                   </div>
-                }
-              />
-              <div className="divide-y divide-border">
-                {state.plans
-                  .filter((p) => p.tier === tier)
-                  .map((plan) => (
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-4 p-5"
-                      key={plan.id}
-                    >
-                      <div>
-                        <p className="text-sm font-semibold capitalize">
-                          {plan.period === "week"
-                            ? "Weekly"
-                            : plan.period === "month"
-                              ? "Monthly"
-                              : "Yearly"}{" "}
-                          <span className="ml-2 font-normal text-muted-foreground">
-                            {plan.days} days
-                          </span>
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums">
-                          {money(plan.price)}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {plan.id}
-                        </p>
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    {meta.summary}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right text-[13px] tabular-nums">
+                  <p className="font-semibold text-foreground">
+                    {activeCount} active
+                  </p>
+                  <p className="text-muted-foreground">
+                    {tierMembers.length} total
+                  </p>
+                </div>
+              </div>
+
+              <div className="divide-y divide-border/80">
+                {tierPlans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface/40",
+                      !plan.active && "opacity-65",
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-[15px] font-semibold text-foreground">
+                          {PERIOD_LABEL[plan.period]}
+                        </span>
+                        <span className="text-[13px] tabular-nums text-muted-foreground">
+                          {plan.days} days
+                        </span>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Status value={plan.active ? "active" : "disabled"} />
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setEditing(plan)}
-                        >
-                          Edit plan
-                        </Button>
-                      </div>
+                      <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-foreground">
+                        {money(plan.price)}
+                      </p>
                     </div>
-                  ))}
+
+                    <div className="flex items-center gap-4">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 text-[13px] font-semibold",
+                          plan.active ? "text-success" : "text-muted-foreground",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            plan.active ? "bg-success" : "bg-muted-foreground/60",
+                          )}
+                          aria-hidden
+                        />
+                        {plan.active ? "Active" : "Paused"}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openEdit(plan)}
+                      >
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </Card>
           );
         })}
       </div>
-      <Card className="p-5">
-        <h2 className="font-semibold">
-          What stays with an existing membership?
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Its purchased price, expiry and connection permissions are saved
-          together. Disabling a plan stops new checkouts; it does not remove
-          access already granted. Extensions and early renewals preserve
-          remaining days and existing connection permissions. Administrative
-          grants are recorded separately from revenue.
-        </p>
-      </Card>
+
+      {/* Edit Plan Dialog */}
       <Dialog
-        open={!!editing}
-        onClose={() => setEditing(null)}
-        title="Edit membership plan"
-        description="Changes take effect immediately for future checkouts."
+        open={Boolean(editing)}
+        onClose={() => {
+          if (!saving) setEditing(null);
+        }}
+        size="xl"
+        title={
+          editing
+            ? `Edit ${TIER_META[editing.tier].title} · ${PERIOD_LABEL[editing.period]}`
+            : "Edit plan"
+        }
+        description="Updates apply immediately to future checkouts without affecting active members."
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <ToggleSwitch
+              checked={activeDraft}
+              disabled={saving}
+              onChange={setActiveDraft}
+              label="Available for new checkouts"
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={saving}
+                onClick={() => setEditing(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                loading={saving}
+                disabled={
+                  !priceDraft.trim() ||
+                  Number(priceDraft) < 1 ||
+                  !reasonDraft.trim()
+                }
+                onClick={() => void handleSavePlan()}
+              >
+                Save plan
+              </Button>
+            </div>
+          </div>
+        }
       >
-        {editing && (
-          <form
-            className="space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              if (
-                await mutate({
-                  type: "plan",
-                  id: editing.id,
-                  price: Number(formString(form, "price")),
-                  active: formString(form, "active") === "on",
-                  reason: formString(form, "reason"),
-                })
-              )
-                setEditing(null);
-            }}
-          >
-            <p className="text-sm capitalize">
-              {editing.tier} · {editing.period} · {editing.days} days
-            </p>
-            <Field label="Full price (RWF)">
-              <Input
-                name="price"
-                type="number"
-                min={1}
-                step={1}
-                required
-                defaultValue={editing.price}
-              />
-            </Field>
-            <label className="flex items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="active"
-                defaultChecked={editing.active}
-                className="accent-primary"
-              />
-              Available for new purchases
-            </label>
-            <Reason />
-            <Button type="submit">Save plan</Button>
+        {editing ? (
+          <form className="space-y-4" onSubmit={handleSavePlan}>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/60 px-4 py-3 text-[13px]">
+              <div className="flex items-center gap-2 font-semibold text-foreground">
+                <span>{TIER_META[editing.tier].title}</span>
+                <span className="text-muted-foreground">·</span>
+                <span>{PERIOD_LABEL[editing.period]}</span>
+                <span className="text-muted-foreground">·</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {editing.days} days
+                </span>
+              </div>
+              <span className="font-mono text-xs text-muted-foreground">
+                {editing.id}
+              </span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-12">
+              <div className="sm:col-span-5">
+                <Field label="Full price (RWF)">
+                  <Input
+                    name="price"
+                    type="number"
+                    min={1}
+                    step={1}
+                    required
+                    value={priceDraft}
+                    onChange={(e) => setPriceDraft(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-7">
+                <Field label="Reason for change">
+                  <Input
+                    name="reason"
+                    required
+                    placeholder="Reason recorded in the audit log"
+                    value={reasonDraft}
+                    onChange={(e) => setReasonDraft(e.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
           </form>
-        )}
+        ) : null}
       </Dialog>
     </div>
   );
 }
+
 export function Rules({ state, now, mutate }: ViewProps) {
   const [sender, setSender] = useState(
-      state.members[1]?.id ?? state.members[0]?.id ?? "",
+    state.members[1]?.id ?? state.members[0]?.id ?? "",
+  );
+  const [target, setTarget] = useState(state.members[0]?.id ?? "");
+  const [draft, setDraft] = useState(() => structuredClone(state.permissions));
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const from = state.members.find((m) => m.id === sender);
+  const to = state.members.find((m) => m.id === target);
+
+  const dirty = (["public", "private"] as Tier[]).some((a) =>
+    (["public", "private"] as Tier[]).some(
+      (b) => draft[a][b] !== state.permissions[a][b],
     ),
-    [target, setTarget] = useState(state.members[0]?.id ?? "");
-  const from = state.members.find((m) => m.id === sender)!,
-    to = state.members.find((m) => m.id === target)!;
+  );
+
+  async function handleSaveRules(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || !reason.trim()) return;
+    setSaving(true);
+    const ok = await mutate({
+      type: "rules",
+      permissions: structuredClone(draft),
+      reason: reason.trim(),
+    });
+    setSaving(false);
+    if (ok) setReason("");
+  }
+
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-2">
-      <Card>
-        <CardHeader
-          title="Connection permissions"
-          description="Rows are the initiating tier. New memberships receive these rules; existing memberships retain their saved permissions."
-        />
-        <form
-          key={JSON.stringify(state.permissions)}
-          className="space-y-5 p-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const permissions = structuredClone(state.permissions);
-            for (const a of ["public", "private"] as Tier[])
-              for (const b of ["public", "private"] as Tier[])
-                permissions[a][b] = data.has(`${a}-${b}`);
-            await mutate({
-              type: "rules",
-              permissions,
-              reason: String(data.get("reason")),
-            });
-          }}
-        >
-          <div className="grid grid-cols-2 gap-3">
+    <div className="grid items-start gap-6 xl:grid-cols-12">
+      <Card className="overflow-hidden xl:col-span-7">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-foreground">
+            Connection permissions
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Control which tiers can initiate connections. Applies to new memberships.
+          </p>
+        </div>
+        <form className="space-y-5 p-5" onSubmit={handleSaveRules}>
+          <div className="grid gap-3 sm:grid-cols-2">
             {(["public", "private"] as Tier[]).flatMap((a) =>
               (["public", "private"] as Tier[]).map((b) => (
-                <label
-                  className="flex items-center gap-3 rounded-xl border border-border p-4 text-sm capitalize"
+                <div
                   key={`${a}-${b}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3.5"
                 >
-                  <input
-                    type="checkbox"
-                    name={`${a}-${b}`}
-                    defaultChecked={state.permissions[a][b]}
-                    className="h-4 w-4 accent-primary"
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {TIER_META[a].title} → {TIER_META[b].title}
+                    </p>
+                    <p className="text-[12px] text-muted-foreground">
+                      {draft[a][b] ? "Allowed" : "Blocked"}
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={draft[a][b]}
+                    disabled={saving}
+                    onChange={(next) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        [a]: { ...prev[a], [b]: next },
+                      }))
+                    }
                   />
-                  {a} → {b}
-                </label>
+                </div>
               )),
             )}
           </div>
-          <Reason />
-          <Button type="submit">Save connection rules</Button>
+
+          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <Field label="Reason for change">
+                <Input
+                  required
+                  placeholder="Reason recorded in the audit log"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="flex items-center gap-2">
+              {dirty ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => setDraft(structuredClone(state.permissions))}
+                >
+                  Reset
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                size="sm"
+                loading={saving}
+                disabled={!dirty || !reason.trim()}
+              >
+                Save rules
+              </Button>
+            </div>
+          </div>
         </form>
       </Card>
-      <div className="space-y-5">
-        <Card>
-          <CardHeader
-            title="Check a member’s access"
-            description="Uses saved membership permissions, verification, age, account status, country and current expiry."
-          />
-          <div className="space-y-4 p-5">
-            <Field label="Initiating member">
-              <Select
-                value={sender}
-                onChange={(e) => setSender(e.target.value)}
-              >
-                <MemberOptions members={state.members} />
-              </Select>
-            </Field>
-            <Field label="Recipient">
-              <Select
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              >
-                <MemberOptions members={state.members} />
-              </Select>
-            </Field>
-            <p className="rounded-xl bg-muted p-4 text-sm" role="status">
+
+      <Card className="overflow-hidden xl:col-span-5">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-foreground">
+            Access checker
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Verify whether one member can connect with another right now.
+          </p>
+        </div>
+        <div className="space-y-4 p-5">
+          <Field label="Initiating member">
+            <Select
+              value={sender}
+              onChange={(e) => setSender(e.target.value)}
+            >
+              <MemberOptions members={state.members} />
+            </Select>
+          </Field>
+          <Field label="Recipient">
+            <Select
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            >
+              <MemberOptions members={state.members} />
+            </Select>
+          </Field>
+          <div
+            role="status"
+            className="rounded-xl border border-border bg-surface/60 p-4 text-sm text-foreground"
+          >
+            <p className="font-semibold">
               {from && to
                 ? connectionDecision(from, to, now)
                 : "Choose two members to check access."}
             </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {from && to
-                ? connectionDecision(from, to, now, true)
-                : "Choose two members to check access."}
-            </p>
+            {from && to ? (
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                {connectionDecision(from, to, now, true)}
+              </p>
+            ) : null}
           </div>
-        </Card>
-        <Card className="space-y-3 p-5 text-sm leading-relaxed">
-          <h2 className="font-semibold">Public vs Private VIP rules</h2>
-          <p>
-            Both tiers require an active paid membership. Public members only
-            discover and connect with other Public members (Private VIP profiles
-            are hidden from Public discovery). Private VIP members discover both
-            tiers with Private priority and can initiate connections with
-            everyone.
-          </p>
-          <p className="text-muted-foreground">
-            Private VIP unlocks advanced discovery filters, voice &amp; video
-            calls, voice notes, 6-digit passcode lock, and the Gold verified
-            seal. Public members receive the Rose verified seal, basic filters,
-            and text/photo chat.
-          </p>
-        </Card>
-      </div>
+        </div>
+      </Card>
     </div>
   );
 }
+
+// Keep Reason exported/used cleanly if needed elsewhere
+export { Reason };

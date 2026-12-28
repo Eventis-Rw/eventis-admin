@@ -44,21 +44,62 @@ export const loadChatConversations = cache(
       page?: number;
       limit?: number;
     } = {},
-  ): Promise<Result<ChatConversationsPayload>> =>
-    USE_MOCK_DATA
-      ? { ok: true, data: { items: [], page: 1, limit: 20, total: 0 } }
-      : toResult(() =>
-          apiFetch<ChatConversationsPayload>("/admin/chat/conversations", {
-            token,
-            query: {
-              type: query.type,
-              status: query.status,
-              query: query.query,
-              page: query.page ?? 1,
-              limit: query.limit ?? 50,
-            },
-          }),
+  ): Promise<Result<ChatConversationsPayload>> => {
+    if (USE_MOCK_DATA) {
+      return { ok: true, data: { items: [], page: 1, limit: 20, total: 0 } };
+    }
+    const safeLimit = Math.min(100, Math.max(1, query.limit ?? 50));
+    return toResult(() =>
+      apiFetch<ChatConversationsPayload>("/admin/chat/conversations", {
+        token,
+        query: {
+          type: query.type,
+          status: query.status,
+          query: query.query,
+          page: query.page ?? 1,
+          limit: safeLimit,
+        },
+      }),
+    );
+  },
+);
+
+/**
+ * Loads up to `maxPages * 100` Eventis conversations using backend-safe page sizes (<= 100).
+ */
+export const loadAllChatConversations = cache(
+  async (token: string, maxPages = 5): Promise<Result<ChatConversationsPayload>> => {
+    if (USE_MOCK_DATA) {
+      return { ok: true, data: { items: [], page: 1, limit: 100, total: 0 } };
+    }
+    const first = await loadChatConversations(token, { page: 1, limit: 100 });
+    if (!first.ok) return first;
+
+    const items = [...first.data.items];
+    const total = first.data.total;
+    const totalPages = Math.min(maxPages, Math.ceil(total / 100));
+
+    if (totalPages > 1) {
+      const rest = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, i) =>
+          loadChatConversations(token, { page: i + 2, limit: 100 }),
         ),
+      );
+      for (const pageResult of rest) {
+        if (pageResult.ok) items.push(...pageResult.data.items);
+      }
+    }
+
+    return {
+      ok: true,
+      data: {
+        items,
+        page: 1,
+        limit: items.length,
+        total,
+      },
+    };
+  },
 );
 
 export const loadChatConversation = cache(

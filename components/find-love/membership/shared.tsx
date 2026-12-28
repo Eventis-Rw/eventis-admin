@@ -88,15 +88,15 @@ export function PlanSelect({
 export function TierBadge({ tier }: { tier: Tier }) {
   if (tier === "private") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5B82E]/40 bg-[#F5B82E]/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#FFD262]">
-        <Crown className="h-3 w-3 text-[#F5B82E]" aria-hidden />
+      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+        <Crown className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
         Private VIP
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF1F6B]/35 bg-[#FF1F6B]/12 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#FF6FA0]">
-      <Users className="h-3 w-3 text-[#FF1F6B]" aria-hidden />
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+      <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
       Public
     </span>
   );
@@ -104,11 +104,7 @@ export function TierBadge({ tier }: { tier: Tier }) {
 export function VerifiedTierIcon({ tier }: { tier: Tier }) {
   return (
     <BadgeCheck
-      className={
-        tier === "private"
-          ? "h-4 w-4 shrink-0 text-[#F5B82E]"
-          : "h-4 w-4 shrink-0 text-[#FF1F6B]"
-      }
+      className="h-4 w-4 shrink-0 text-primary"
       aria-label={
         tier === "private" ? "Verified Private VIP" : "Verified Public"
       }
@@ -116,23 +112,25 @@ export function VerifiedTierIcon({ tier }: { tier: Tier }) {
   );
 }
 export function Status({ value }: { value: string }) {
+  const lower = value.toLowerCase();
+  const tone = [
+    "success",
+    "verified",
+    "active",
+    "access enabled",
+    "resolved",
+  ].includes(lower)
+    ? "success"
+    : ["failed", "banned", "suspended", "revoked", "rejected"].includes(lower)
+      ? "danger"
+      : ["pending", "resubmission_required"].includes(lower)
+        ? "warning"
+        : "neutral";
+  const label = value.replaceAll("_", " ");
+  const formatted = label.charAt(0).toUpperCase() + label.slice(1);
   return (
-    <Badge
-      tone={
-        [
-          "success",
-          "verified",
-          "active",
-          "Access enabled",
-          "resolved",
-        ].includes(value)
-          ? "success"
-          : ["failed", "banned", "revoked", "rejected"].includes(value)
-            ? "danger"
-            : "neutral"
-      }
-    >
-      {value.replaceAll("_", " ")}
+    <Badge tone={tone} dot>
+      {formatted}
     </Badge>
   );
 }
@@ -171,13 +169,13 @@ export function Metrics({
       label: "Public accounts",
       value: `${publicMembers.length}`,
       detail: `${activePublic} active paid · ${publicMembers.length - activePublic} awaiting/expired · ${money(publicRevenue)}`,
-      accent: "border-[#FF1F6B]/25",
+      accent: "",
     },
     {
       label: "Private VIP accounts",
       value: `${privateMembers.length}`,
       detail: `${activePrivate} active paid · ${privateMembers.length - activePrivate} awaiting/expired · ${money(privateRevenue)}`,
-      accent: "border-[#F5B82E]/30",
+      accent: "border-primary/35",
     },
     {
       label: "Membership revenue",

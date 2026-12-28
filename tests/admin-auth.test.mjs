@@ -47,6 +47,7 @@ function loadActions({ admin = true, rejected = false } = {}) {
     if (name === "@/lib/auth-cookies") return { accessCookie: (t) => ({ name: "at", value: t.accessToken, options: { httpOnly: true } }), refreshCookie: (t) => ({ name: "rt", value: t.refreshToken, options: { httpOnly: true } }) };
     if (name === "@/lib/config") return { ACCESS_COOKIE: "at", REFRESH_COOKIE: "rt", USE_MOCK_DATA: false };
     if (name === "@/lib/permissions") return { isAdmin: (user) => user.roles.includes("admin") };
+    if (name === "@/lib/session") return { invalidateSessionCache: () => {} };
     throw new Error(`Unexpected import ${name}`);
   }, actions);
   return { actions, calls, cookieWrites };

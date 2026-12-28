@@ -8,6 +8,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { accessCookie, refreshCookie } from "@/lib/auth-cookies";
 import { ACCESS_COOKIE, REFRESH_COOKIE, USE_MOCK_DATA } from "@/lib/config";
 import { isAdmin } from "@/lib/permissions";
+import { invalidateSessionCache } from "@/lib/session";
 import type { AuthSession } from "@/types";
 
 export interface LoginState {
@@ -90,6 +91,7 @@ export async function logoutAction(): Promise<void> {
       body: { refreshToken },
     }).catch(() => undefined);
   }
+  invalidateSessionCache(token);
   jar.delete(ACCESS_COOKIE);
   jar.delete(REFRESH_COOKIE);
   redirect("/login");
