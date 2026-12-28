@@ -25,9 +25,11 @@ export interface ManualPaymentsFilter {
 }
 
 function revalidateReviewPaths() {
+  revalidatePath("/", "layout");
   revalidatePath("/find-love/manual-payments");
   revalidatePath("/eventis/manual-payments");
-  revalidatePath("/eventis/organisers/applications");
+  revalidatePath("/eventis/organisers/applications", "layout");
+  revalidatePath("/eventis/organisers/renewals");
   revalidatePath("/eventis/organisers");
 }
 
@@ -78,14 +80,36 @@ export async function markManualPaymentUnderReviewAction(
 export async function approveManualPaymentAction(
   id: string,
   verifiedTransactionId?: string,
+  fallbackReference?: string,
 ): Promise<Result<ManualPaymentSubmission>> {
   const { token } = await requireAdmin();
-  const trimmed = verifiedTransactionId?.trim();
+  const explicit = verifiedTransactionId?.trim();
+  const fallback = fallbackReference?.trim().replace(/[^A-Za-z0-9-]/g, "");
+  const txId =
+    explicit && explicit.length >= 4
+      ? explicit
+      : fallback && fallback.length >= 4
+        ? fallback
+        : undefined;
   const result = await toResult(() =>
     apiFetch<ManualPaymentSubmission>(`/admin/manual-payments/${id}/approve`, {
       method: "POST",
       token,
-      body: trimmed ? { verified_transaction_id: trimmed } : {},
+      body: txId ? { verified_transaction_id: txId } : {},
+    }),
+  );
+  if (result.ok) revalidateReviewPaths();
+  return result;
+}
+
+export async function reopenManualPaymentAction(
+  id: string,
+): Promise<Result<ManualPaymentSubmission>> {
+  const { token } = await requireAdmin();
+  const result = await toResult(() =>
+    apiFetch<ManualPaymentSubmission>(`/admin/manual-payments/${id}/reopen`, {
+      method: "POST",
+      token,
     }),
   );
   if (result.ok) revalidateReviewPaths();

@@ -26,14 +26,20 @@ export interface EventsPayload {
 }
 
 export const loadUsers = cache(
-  async (token: string): Promise<Result<AdminUser[]>> =>
-    USE_MOCK_DATA
-      ? { ok: true, data: [...getMockStore().users] }
-      : toResult(
-          async () =>
-            (await apiFetch<{ items: AdminUser[] }>("/admin/users", { token }))
-              .items,
-        ),
+  async (token: string): Promise<Result<AdminUser[]>> => {
+    if (USE_MOCK_DATA) {
+      return { ok: true, data: [...getMockStore().users] };
+    }
+    const enriched = await toResult(
+      async () =>
+        (await apiFetch<{ items: AdminUser[] }>("/admin/users/directory", { token })).items,
+    );
+    if (enriched.ok) return enriched;
+    return toResult(
+      async () =>
+        (await apiFetch<{ items: AdminUser[] }>("/admin/users", { token })).items,
+    );
+  },
 );
 
 export const loadAccountDeletions = cache(

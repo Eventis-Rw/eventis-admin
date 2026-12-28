@@ -358,9 +358,129 @@ export interface AdminEventComment {
   eventId: string;
   userId: string;
   authorName: string;
+  authorAvatarUrl?: string | null;
   body: string;
   deletedAt: string | null;
   createdAt: string;
+}
+
+export interface AdminEventLike {
+  id: string;
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface AdminEventSave {
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface AdminEventShare {
+  id: string;
+  channel: "DIRECT_CHAT" | "GROUP_CHAT" | "EXTERNAL";
+  sharerId: string | null;
+  sharerName: string;
+  sharerAvatarUrl: string | null;
+  sharedWithId: string | null;
+  sharedWithName: string;
+  sharedWithType: "USER" | "GROUP" | "EXTERNAL";
+  source: string;
+  createdAt: string;
+}
+
+export interface AdminEventDailyStat {
+  date: string;
+  impressions: number;
+  views: number;
+  clicks: number;
+  saves: number;
+  shares: number;
+  websiteClicks: number;
+}
+
+export interface AdminEventReview {
+  id: string;
+  userId: string;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface AdminEventReport {
+  id: string;
+  reporterId: string;
+  reporterName: string;
+  reason: string;
+  details: string | null;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminEventInsights {
+  eventId: string;
+  fullInsightsAvailable: boolean;
+  totals: {
+    views: number;
+    impressions: number;
+    clicks: number;
+    websiteClicks: number;
+    likes: number;
+    comments: number;
+    saves: number;
+    shares: number;
+    reviews: number;
+    ratingAvg: number;
+    reports: number;
+  };
+  daily: AdminEventDailyStat[];
+  likes: AdminEventLike[];
+  comments: AdminEventComment[];
+  saves: AdminEventSave[];
+  shares: AdminEventShare[];
+  reviews: AdminEventReview[];
+  reports: AdminEventReport[];
+}
+
+export interface AdminStoryViewer {
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  viewedAt: string;
+}
+
+export interface AdminStoryReply {
+  id: string;
+  userId: string;
+  senderName: string;
+  senderAvatarUrl: string | null;
+  reaction: string | null;
+  text: string | null;
+  createdAt: string;
+}
+
+export interface AdminStoryInsights {
+  story: AdminStoriesPayload["items"][number] & {
+    organisationId?: string | null;
+    fit?: string;
+  };
+  fullInsightsAvailable: boolean;
+  totals: {
+    views: number;
+    replies: number;
+    reactions: number;
+    interactions: number;
+  };
+  viewers: AdminStoryViewer[];
+  replies: AdminStoryReply[];
 }
 
 export const loadEnrichedUsers = cache(
@@ -395,12 +515,94 @@ export const loadOrganisations = cache(
 
 export const loadAdminBookings = cache(
   async (token: string): Promise<Result<AdminBookingsPayload>> =>
-    toResult(() => apiFetch<AdminBookingsPayload>("/admin/bookings", { token })),
+    toResult(() =>
+      apiFetch<AdminBookingsPayload>("/admin/bookings", {
+        token,
+        query: { limit: 500 },
+      }),
+    ),
 );
 
 export const loadAdminStories = cache(
   async (token: string): Promise<Result<AdminStoriesPayload>> =>
-    toResult(() => apiFetch<AdminStoriesPayload>("/admin/stories", { token })),
+    toResult(() =>
+      apiFetch<AdminStoriesPayload>("/admin/stories", {
+        token,
+        query: { includeExpired: "true", limit: 300 },
+      }),
+    ),
+);
+
+export const loadAdminStoryInsights = cache(
+  async (
+    token: string,
+    story: AdminStoriesPayload["items"][number],
+  ): Promise<AdminStoryInsights> => {
+    if (USE_MOCK_DATA) {
+      return {
+        story,
+        fullInsightsAvailable: true,
+        totals: {
+          views: story.viewsCount,
+          replies: 0,
+          reactions: 0,
+          interactions: 0,
+        },
+        viewers: [],
+        replies: [],
+      };
+    }
+
+    const rich = await toResult(() =>
+      apiFetch<Omit<AdminStoryInsights, "fullInsightsAvailable">>(
+        `/admin/stories/${encodeURIComponent(story.id)}/insights`,
+        { token },
+      ),
+    );
+    if (rich.ok) {
+      return { ...rich.data, fullInsightsAvailable: true };
+    }
+
+    // Graceful fallback before /admin/stories/:id/insights is deployed:
+    // attempt /statuses/:id/views (if permitted) and return the story metadata cleanly.
+    const viewsRes = await toResult(() =>
+      apiFetch<{
+        status_id: string;
+        views_count: number;
+        viewers: {
+          id: string;
+          name: string;
+          avatar_url?: string | null;
+          avatarUrl?: string | null;
+          viewed_at: string;
+        }[];
+      }>(`/statuses/${encodeURIComponent(story.id)}/views`, { token }),
+    );
+
+    const viewers: AdminStoryViewer[] =
+      viewsRes.ok && Array.isArray(viewsRes.data.viewers)
+        ? viewsRes.data.viewers.map((v) => ({
+            userId: v.id,
+            name: v.name || "",
+            username: null,
+            avatarUrl: v.avatar_url ?? v.avatarUrl ?? null,
+            viewedAt: v.viewed_at,
+          }))
+        : [];
+
+    return {
+      story,
+      fullInsightsAvailable: false,
+      totals: {
+        views: Math.max(story.viewsCount, viewers.length),
+        replies: 0,
+        reactions: 0,
+        interactions: 0,
+      },
+      viewers,
+      replies: [],
+    };
+  },
 );
 
 export const loadAdminLiveRooms = cache(
@@ -427,4 +629,128 @@ export const loadPlatformActivity = cache(
           })
         ).items,
     ),
+);
+
+export const loadAdminEventInsights = cache(
+  async (token: string, eventId: string, fallbackViews = 0): Promise<AdminEventInsights> => {
+    if (USE_MOCK_DATA) {
+      return {
+        eventId,
+        fullInsightsAvailable: true,
+        totals: {
+          views: fallbackViews,
+          impressions: 0,
+          clicks: 0,
+          websiteClicks: 0,
+          likes: 0,
+          comments: 0,
+          saves: 0,
+          shares: 0,
+          reviews: 0,
+          ratingAvg: 0,
+          reports: 0,
+        },
+        daily: [],
+        likes: [],
+        comments: [],
+        saves: [],
+        shares: [],
+        reviews: [],
+        reports: [],
+      };
+    }
+
+    const rich = await toResult(() =>
+      apiFetch<Omit<AdminEventInsights, "fullInsightsAvailable">>(
+        `/admin/events/${encodeURIComponent(eventId)}/insights`,
+        { token },
+      ),
+    );
+    if (rich.ok) {
+      return { ...rich.data, fullInsightsAvailable: true };
+    }
+
+    // Graceful fallback against live servers before /admin/events/:id/insights is deployed:
+    // paginates the live /events/:id/likes endpoint (up to 10 pages) and loads /admin/events/:id/comments.
+    const [likesRes, commentsRes] = await Promise.all([
+      toResult(async () => {
+        const allItems: {
+          id: string;
+          userId: string;
+          username: string | null;
+          displayName: string | null;
+          avatarUrl: string | null;
+          createdAt: string;
+        }[] = [];
+        let total = 0;
+        for (let page = 1; page <= 10; page += 1) {
+          const res = await apiFetch<{
+            items: {
+              id: string;
+              userId: string;
+              username: string | null;
+              displayName: string | null;
+              avatarUrl: string | null;
+              createdAt: string;
+            }[];
+            total: number;
+          }>(`/events/${encodeURIComponent(eventId)}/likes`, {
+            token,
+            query: { page, limit: 100 },
+          });
+          allItems.push(...res.items);
+          total = res.total;
+          if (allItems.length >= total || res.items.length === 0) break;
+        }
+        return { items: allItems, total };
+      }),
+      toResult(
+        async () =>
+          (
+            await apiFetch<{ items: AdminEventComment[] }>(
+              `/admin/events/${encodeURIComponent(eventId)}/comments`,
+              { token },
+            )
+          ).items,
+      ),
+    ]);
+
+    const likes: AdminEventLike[] = likesRes.ok
+      ? likesRes.data.items.map((item) => ({
+          id: item.id,
+          userId: item.userId,
+          name: item.displayName || item.username || "",
+          username: item.username,
+          avatarUrl: item.avatarUrl,
+          createdAt: item.createdAt,
+        }))
+      : [];
+
+    const comments = commentsRes.ok ? commentsRes.data : [];
+
+    return {
+      eventId,
+      fullInsightsAvailable: false,
+      totals: {
+        views: fallbackViews,
+        impressions: 0,
+        clicks: 0,
+        websiteClicks: 0,
+        likes: likesRes.ok ? likesRes.data.total : likes.length,
+        comments: comments.filter((c) => !c.deletedAt).length,
+        saves: 0,
+        shares: 0,
+        reviews: 0,
+        ratingAvg: 0,
+        reports: 0,
+      },
+      daily: [],
+      likes,
+      comments,
+      saves: [],
+      shares: [],
+      reviews: [],
+      reports: [],
+    };
+  },
 );

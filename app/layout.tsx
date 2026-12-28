@@ -3,10 +3,16 @@ import localFont from "next/font/local";
 import { InlineScript } from "@/components/shared/inline-script";
 import "./globals.css";
 
-const inter = localFont({
-  src: "./fonts/InterVariable.woff2",
-  variable: "--font-inter",
-  weight: "100 900",
+const nunito = localFont({
+  src: [
+    { path: "./fonts/Nunito_400Regular.ttf", weight: "400", style: "normal" },
+    { path: "./fonts/Nunito_500Medium.ttf", weight: "500", style: "normal" },
+    { path: "./fonts/Nunito_600SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "./fonts/Nunito_700Bold.ttf", weight: "700", style: "normal" },
+    { path: "./fonts/Nunito_800ExtraBold.ttf", weight: "800", style: "normal" },
+    { path: "./fonts/Nunito_900Black.ttf", weight: "900", style: "normal" },
+  ],
+  variable: "--font-nunito",
   display: "swap",
 });
 
@@ -26,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} dark h-full`}
+      className={`${nunito.variable} dark h-full`}
       suppressHydrationWarning
     >
       <head>

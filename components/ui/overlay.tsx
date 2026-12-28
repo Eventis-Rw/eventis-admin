@@ -11,6 +11,7 @@ interface OverlayProps {
   onClose: () => void;
   title: string;
   description?: string;
+  size?: "md" | "lg" | "xl" | "2xl";
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -35,14 +36,32 @@ function useOverlay(open: boolean, onClose: () => void) {
   return panelRef;
 }
 
-function Overlay({ open, onClose, title, description, children, footer, variant }: OverlayProps & { variant: "dialog" | "drawer" }) {
+function Overlay({
+  open,
+  onClose,
+  title,
+  description,
+  size = "md",
+  children,
+  footer,
+  variant,
+}: OverlayProps & { variant: "dialog" | "drawer" }) {
   const panelRef = useOverlay(open, onClose);
   const titleId = useId();
   if (!open) return null;
 
+  const dialogWidth =
+    size === "2xl"
+      ? "max-w-4xl"
+      : size === "xl"
+        ? "max-w-2xl"
+        : size === "lg"
+          ? "max-w-xl"
+          : "max-w-md";
+
   return (
     <div className={cn("fixed inset-0 z-50 flex", variant === "dialog" ? "items-center justify-center p-4" : "justify-end")}>
-      <div className="absolute inset-0 bg-overlay" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-overlay backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
@@ -51,7 +70,9 @@ function Overlay({ open, onClose, title, description, children, footer, variant 
         tabIndex={-1}
         className={cn(
           "relative flex flex-col border border-border bg-card shadow-2xl focus:outline-none",
-          variant === "dialog" ? "max-h-[90vh] w-full max-w-md rounded-2xl" : "h-full w-full max-w-lg rounded-l-2xl",
+          variant === "dialog"
+            ? `max-h-[90vh] w-full ${dialogWidth} rounded-2xl`
+            : "h-full w-full max-w-lg rounded-l-2xl",
         )}
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">

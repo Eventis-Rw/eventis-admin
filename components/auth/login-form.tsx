@@ -47,7 +47,7 @@ export function LoginForm({
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="admin@eventis.today"
+          placeholder="Enter your email address"
           defaultValue={state.email}
           maxLength={255}
           disabled={pending}

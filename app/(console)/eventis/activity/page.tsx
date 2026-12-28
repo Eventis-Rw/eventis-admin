@@ -5,7 +5,7 @@ import { ErrorState } from "@/components/ui/states";
 import { loadPlatformActivity } from "@/lib/eventis/platform-data";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Live Activity Monitor" };
+export const metadata: Metadata = { title: "Activity" };
 
 export default async function ActivityPage({
   searchParams,
@@ -21,5 +21,16 @@ export default async function ActivityPage({
 
   if (!activity.ok) return <ErrorState message={activity.error} />;
 
-  return <ActivityMonitor items={activity.data} filteredUserId={query.userId} />;
+  const eventisItems = activity.data.filter((item) => {
+    const text = `${item.category} ${item.action} ${item.target} ${item.detail}`.toLowerCase();
+    return !text.includes("findlove") && !text.includes("find love");
+  });
+
+  return (
+    <ActivityMonitor
+      items={eventisItems}
+      filteredUserId={query.userId}
+      initialCategory={query.category}
+    />
+  );
 }

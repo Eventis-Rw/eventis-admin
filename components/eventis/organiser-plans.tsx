@@ -1,43 +1,99 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, CreditCard, Pencil, Plus, Save, Ticket } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import {
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { Plus, Trash2, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, SearchInput, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/overlay";
+import { Table, Td, Th } from "@/components/ui/table";
 import {
   ORGANISER_PLANS_STORAGE_KEY,
+  calculateVat,
   defaultOrganiserCatalog,
   formatPlanMoney,
-  organiserPurchase,
   planEntitlement,
   planQuantity,
+  resolvePlanVatRate,
   validateOrganiserCatalog,
   validateOrganiserPlan,
   type OrganiserCatalog,
   type OrganiserPlan,
   type PlanInterval,
 } from "@/lib/organiser-plans";
-
 import {
   saveOrganiserCatalog,
   type LiveOrganiserCatalog,
 } from "@/lib/eventis/organiser-catalog-actions";
+import { cn } from "@/lib/utils";
 
 const CHANGE_EVENT = "eventis-organiser-plans-change";
-const textAreaClass =
-  "min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";
+const TEXTAREA_CLASS =
+  "min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";
+
+const INTERVAL_LABEL: Record<PlanInterval, string> = {
+  post: "Per post",
+  month: "Monthly",
+  quarter: "Quarterly",
+  year: "Yearly",
+};
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
-      {label}
+    <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+      <span>{label}</span>
       {children}
     </label>
   );
 }
+
+function Switch({
+  checked,
+  onChange,
+  ariaLabel,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  ariaLabel?: string;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel ?? label}
+      onClick={() => onChange(!checked)}
+      className="inline-flex items-center gap-2.5 text-left text-xs font-medium text-foreground"
+    >
+      <span
+        className={cn(
+          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
+          checked ? "border-primary bg-primary" : "border-border bg-surface",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-3.5 w-3.5 rounded-full transition-transform",
+            checked
+              ? "translate-x-[18px] bg-primary-foreground"
+              : "translate-x-[2px] bg-muted-foreground/70",
+          )}
+        />
+      </span>
+      {label ? <span>{label}</span> : null}
+    </button>
+  );
+}
+
 function snapshot() {
   try {
     return localStorage.getItem(ORGANISER_PLANS_STORAGE_KEY);
@@ -45,10 +101,10 @@ function snapshot() {
     return null;
   }
 }
+
 function subscribe(listener: () => void) {
   const storage = (event: StorageEvent) => {
-    if (event.key === ORGANISER_PLANS_STORAGE_KEY || event.key === null)
-      listener();
+    if (event.key === ORGANISER_PLANS_STORAGE_KEY || event.key === null) listener();
   };
   window.addEventListener("storage", storage);
   window.addEventListener(CHANGE_EVENT, listener);
@@ -57,6 +113,7 @@ function subscribe(listener: () => void) {
     window.removeEventListener(CHANGE_EVENT, listener);
   };
 }
+
 const serverSnapshot = () => null;
 
 export function OrganiserPlans({
@@ -68,6 +125,8 @@ export function OrganiserPlans({
   const raw = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [saving, startSaving] = useTransition();
+
   const loaded = useMemo(() => {
     if (liveCatalog) return { catalog: liveCatalog, invalid: false };
     if (!raw) return { catalog: defaultOrganiserCatalog(), invalid: false };
@@ -79,152 +138,98 @@ export function OrganiserPlans({
       return { catalog: defaultOrganiserCatalog(), invalid: true };
     }
   }, [raw, liveCatalog]);
-  const save = async (catalog: OrganiserCatalog) => {
+
+  function handleSave(catalog: OrganiserCatalog) {
     setMessage("");
     setError("");
-    try {
-      validateOrganiserCatalog(catalog);
-      if (liveCatalog) {
-        const result = await saveOrganiserCatalog({
-          ...catalog,
-          revision: liveCatalog.revision,
-        });
-        if (!result.ok) throw new Error(result.error);
-        setLiveCatalog(result.data);
-      } else {
-        localStorage.setItem(
-          ORGANISER_PLANS_STORAGE_KEY,
-          JSON.stringify(catalog),
-        );
-        window.dispatchEvent(new Event(CHANGE_EVENT));
+    startSaving(async () => {
+      try {
+        validateOrganiserCatalog(catalog);
+        if (liveCatalog) {
+          const result = await saveOrganiserCatalog({
+            ...catalog,
+            revision: liveCatalog.revision,
+          });
+          if (!result.ok) throw new Error(result.error);
+          setLiveCatalog(result.data);
+        } else {
+          localStorage.setItem(ORGANISER_PLANS_STORAGE_KEY, JSON.stringify(catalog));
+          window.dispatchEvent(new Event(CHANGE_EVENT));
+        }
+        setMessage("Changes saved.");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not save plan settings.");
       }
-      setMessage(
-        "Plans saved. The new prices and availability apply to all organiser purchases in this preview.",
-      );
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Plan settings could not be saved in this browser.",
-      );
-    }
-  };
+    });
+  }
+
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-primary">
-            Eventis · Organisers
-          </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.035em] sm:text-3xl">
-            Plans & pricing
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Set platform-wide prices for single posts, post bundles and
-            organiser subscriptions.
-          </p>
-        </div>
-        <Link
-          href="/eventis/installments"
-          className={buttonVariants({ variant: "secondary" })}
-        >
-          Manage installments
-        </Link>
-      </header>
-      <p className="rounded-xl border border-primary/10 bg-info-soft px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        {liveCatalog ? (
-          "Plan settings are saved centrally in the backend and used by this checkout preview."
-        ) : (
-          <>
-            Frontend demo · Settings are saved in this browser and used by the
-            organiser checkout preview. The mobile app keeps its current prices
-            until connected to these settings.
-          </>
-        )}
-      </p>
-      {loaded.invalid && (
-        <p role="alert" className="rounded-xl bg-warning-soft p-3 text-sm">
-          Saved plan settings could not be loaded. Original prices are shown.
-          Save to replace the invalid settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-xl bg-success-soft p-3 text-sm">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl bg-destructive-soft p-3 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      )}
-      <CatalogEditor
-        key={liveCatalog ? JSON.stringify(liveCatalog) : (raw ?? "default")}
-        initial={loaded.catalog}
-        onSave={save}
-      />
-    </div>
+    <CatalogWorkspace
+      key={liveCatalog ? `${liveCatalog.revision}-${liveCatalog.plans.length}` : (raw ?? "default")}
+      initial={loaded.catalog}
+      invalid={loaded.invalid}
+      saving={saving}
+      message={message}
+      error={error}
+      onDismissMessage={() => setMessage("")}
+      onDismissError={() => setError("")}
+      onSave={handleSave}
+    />
   );
 }
-function CatalogEditor({
+
+function CatalogWorkspace({
   initial,
+  invalid,
+  saving,
+  message,
+  error,
+  onDismissMessage,
+  onDismissError,
   onSave,
 }: {
   initial: OrganiserCatalog;
+  invalid: boolean;
+  saving: boolean;
+  message: string;
+  error: string;
+  onDismissMessage: () => void;
+  onDismissError: () => void;
   onSave: (catalog: OrganiserCatalog) => void;
 }) {
   const [draft, setDraft] = useState(() => structuredClone(initial));
-  const [editing, setEditing] = useState<OrganiserPlan | null>(null);
   const [search, setSearch] = useState("");
-  const [type, setType] = useState("");
-  const [status, setStatus] = useState("");
-  const [selectedId, setSelectedId] = useState(
-    initial.plans.find((p) => p.active)?.id ?? initial.plans[0].id,
-  );
-  const [selectedQuantity, setSelectedQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState(
-    initial.payment_methods[0],
-  );
+  const [editing, setEditing] = useState<OrganiserPlan | null>(null);
+
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const selected =
-    draft.plans.find((p) => p.id === selectedId) ?? draft.plans[0];
-  const quantity = selected.prices.some((v) => v.quantity === selectedQuantity)
-    ? selectedQuantity
-    : selected.prices[0].quantity;
-  const method = draft.payment_methods.includes(paymentMethod)
-    ? paymentMethod
-    : draft.payment_methods[0];
-  let purchase: ReturnType<typeof organiserPurchase> | null = null;
-  let previewError = "";
-  try {
-    purchase = organiserPurchase(draft, selected.id, quantity);
-  } catch (e) {
-    previewError =
-      e instanceof Error ? e.message : "Unable to preview this plan.";
-  }
-  const filtered = draft.plans.filter(
-    (p) =>
-      (!search ||
-        `${p.name} ${p.description}`
-          .toLowerCase()
-          .includes(search.toLowerCase())) &&
-      (!type ||
-        (type === "post" ? p.interval === "post" : p.interval !== "post")) &&
-      (!status || p.active === (status === "active")),
+  const needle = search.trim().toLowerCase();
+
+  const matchingPlans = useMemo(
+    () =>
+      needle
+        ? draft.plans.filter((p) =>
+            [p.name, p.description, p.badge, ...p.features].some((v) =>
+              v?.toLowerCase().includes(needle),
+            ),
+          )
+        : draft.plans,
+    [draft.plans, needle],
   );
-  const updatePlan = (plan: OrganiserPlan) =>
+
+  const activeCount = draft.plans.filter((p) => p.active).length;
+
+  function updatePlan(next: OrganiserPlan) {
     setDraft((prev) => ({
       ...prev,
-      plans: prev.plans.some((p) => p.id === plan.id)
-        ? prev.plans.map((p) => (p.id === plan.id ? plan : p))
-        : [...prev.plans, plan],
+      plans: prev.plans.some((p) => p.id === next.id)
+        ? prev.plans.map((p) => (p.id === next.id ? next : p))
+        : [...prev.plans, next],
     }));
-  const createPlan = () =>
+  }
+
+  function createPlan() {
     setEditing({
-      id: `organiser_${crypto.randomUUID()}`,
+      id: `organiser_${crypto.randomUUID().slice(0, 8)}`,
       name: "",
       interval: "month",
       description: "",
@@ -233,413 +238,349 @@ function CatalogEditor({
       badge: "",
       recommended: false,
       active: true,
+      vat_rate_percent: 0,
     });
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
         <div>
-          <p className="text-sm font-semibold">
-            {dirty ? "Unsaved plan changes" : "Platform-wide organiser plans"}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Plans &amp; pricing
+          </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Prices apply to every organiser choosing a plan. No individual
-            customer assignment is needed.
+            Organiser subscription rates and pay-per-post pricing in {draft.currency}.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty ? (
+            <>
+              <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-warning">
+                <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
+                Unsaved changes
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={() => setDraft(structuredClone(initial))}
+              >
+                Discard
+              </Button>
+              <Button size="sm" loading={saving} onClick={() => onSave(draft)}>
+                Save changes
+              </Button>
+            </>
+          ) : null}
+
           <Button
-            variant="secondary"
-            disabled={!dirty}
-            onClick={() => setDraft(structuredClone(initial))}
+            variant={dirty ? "secondary" : "primary"}
+            size="sm"
+            disabled={draft.plans.length >= 50}
+            onClick={createPlan}
           >
-            Discard changes
-          </Button>
-          <Button onClick={() => onSave(draft)}>
-            <Save className="h-4 w-4" />
-            Save all plans
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add plan
           </Button>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          {
-            label: "Available plans",
-            value: draft.plans.filter((p) => p.active).length,
-            Icon: CreditCard,
-          },
-          {
-            label: "Post pack options",
-            value: draft.plans
-              .filter((p) => p.active && p.interval === "post")
-              .reduce((sum, p) => sum + p.prices.length, 0),
-            Icon: Ticket,
-          },
-          {
-            label: "Subscription plans",
-            value: draft.plans.filter((p) => p.active && p.interval !== "post")
-              .length,
-            Icon: Check,
-          },
-        ].map(({ label, value, Icon }) => (
-          <Card key={label} className="p-5">
-            <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-              {label}
-              <Icon className="h-4 w-4 text-primary" />
-            </div>
-            <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums">
-              {value}
+
+      {/* Inline Feedback */}
+      {invalid ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-warning/25 bg-warning-soft px-3.5 py-2.5 text-xs font-medium text-warning"
+        >
+          Saved plan settings could not be parsed. Default rates are shown until saved.
+        </p>
+      ) : null}
+
+      {message ? (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg border border-success/25 bg-success-soft px-3.5 py-2.5 text-xs font-medium text-success"
+        >
+          <span>{message}</span>
+          <button
+            type="button"
+            onClick={onDismissMessage}
+            aria-label="Dismiss message"
+            className="text-success/80 hover:text-success"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive-soft px-3.5 py-2.5 text-xs font-medium text-destructive"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={onDismissError}
+            aria-label="Dismiss error"
+            className="text-destructive/80 hover:text-destructive"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Full-Width Unified Plans Table */}
+      <div className="space-y-4">
+        {draft.plans.length > 8 ? (
+          <div className="max-w-xs">
+            <SearchInput
+              aria-label="Search plans"
+              placeholder="Filter plans…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        ) : null}
+
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-surface/35 px-5 py-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Organiser Plans
+            </h2>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {activeCount} of {draft.plans.length} active
+            </span>
+          </div>
+
+          {matchingPlans.length === 0 ? (
+            <p className="px-5 py-8 text-center text-xs text-muted-foreground">
+              No plans match your filter.
             </p>
-          </Card>
-        ))}
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Plan</Th>
+                  <Th>Billing</Th>
+                  <Th className="text-right">Price</Th>
+                  <Th className="text-right">VAT</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Action</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {matchingPlans.map((plan) => {
+                  const vatRate = resolvePlanVatRate(plan, draft.vat);
+                  const singlePrice = plan.prices.length === 1 ? plan.prices[0] : null;
+                  const singleBreakdown = singlePrice
+                    ? calculateVat(
+                        singlePrice.total,
+                        vatRate > 0 ? { enabled: true, rate_percent: vatRate } : undefined,
+                      )
+                    : null;
+
+                  return (
+                    <tr key={plan.id} className={cn(!plan.active && "opacity-65")}>
+                      <Td>
+                        <div className="min-w-0 max-w-[360px]">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="text-sm font-semibold text-foreground">
+                              {plan.name}
+                            </span>
+                            {plan.recommended ? (
+                              <span className="text-[11px] font-semibold text-primary">
+                                Recommended
+                              </span>
+                            ) : plan.badge ? (
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                · {plan.badge}
+                              </span>
+                            ) : null}
+                          </div>
+                          {plan.description ? (
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                              {plan.description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </Td>
+
+                      <Td className="whitespace-nowrap">
+                        <span className="block text-xs font-medium text-foreground">
+                          {INTERVAL_LABEL[plan.interval]}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {plan.features.length}{" "}
+                          {plan.features.length === 1 ? "benefit" : "benefits"}
+                        </span>
+                      </Td>
+
+                      <Td className="whitespace-nowrap text-right">
+                        {singlePrice ? (
+                          <div>
+                            <span className="block text-sm font-semibold tabular-nums text-foreground">
+                              {formatPlanMoney(singlePrice.total)}
+                            </span>
+                            {singleBreakdown && singleBreakdown.vatAmount > 0 ? (
+                              <span className="block text-[11px] tabular-nums text-muted-foreground">
+                                {formatPlanMoney(singleBreakdown.total)} total
+                              </span>
+                            ) : singlePrice.quantity > 1 ? (
+                              <span className="block text-[11px] text-muted-foreground">
+                                {planQuantity(plan, singlePrice.quantity)}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5">
+                            {plan.prices.map((tier) => (
+                              <div key={tier.quantity} className="text-xs tabular-nums">
+                                <span className="font-semibold text-foreground">
+                                  {formatPlanMoney(tier.total)}
+                                </span>
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  / {planQuantity(plan, tier.quantity)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </Td>
+
+                      <Td className="whitespace-nowrap text-right text-xs tabular-nums">
+                        {vatRate > 0 ? (
+                          <span className="font-medium text-foreground">{vatRate}%</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </Td>
+
+                      <Td className="whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={plan.active}
+                            onChange={(active) => updatePlan({ ...plan, active })}
+                            ariaLabel={
+                              plan.active ? `Pause ${plan.name}` : `Activate ${plan.name}`
+                            }
+                          />
+                          <span className="text-xs text-muted-foreground">
+                            {plan.active ? "Active" : "Paused"}
+                          </span>
+                        </div>
+                      </Td>
+
+                      <Td className="whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setEditing(structuredClone(plan))}
+                          aria-label={`Edit ${plan.name}`}
+                          className="inline-flex items-center rounded-lg border border-border bg-surface/65 px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:text-primary"
+                        >
+                          Edit
+                        </button>
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </Card>
       </div>
-      <Card>
-        <CardHeader
-          title="Organiser plans"
-          description="Single posts and post packs have no expiry. Subscriptions allow unlimited event posting during the purchased period."
-          action={
-            <Button
-              size="sm"
-              disabled={draft.plans.length >= 50}
-              onClick={createPlan}
-            >
-              <Plus className="h-4 w-4" />
-              Create plan
-            </Button>
-          }
-        />
-        <div className="space-y-5 p-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Search plans">
-              <Input
-                type="search"
-                placeholder="Search by name or description"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </Field>
-            <Field label="Plan type">
-              <Select value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="">All types</option>
-                <option value="post">Single posts & bundles</option>
-                <option value="subscription">Subscriptions</option>
-              </Select>
-            </Field>
-            <Field label="Availability">
-              <Select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="">All plans</option>
-                <option value="active">Available</option>
-                <option value="inactive">Unavailable</option>
-              </Select>
-            </Field>
-          </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-            {filtered.map((plan) => (
-              <article
-                key={plan.id}
-                className={`flex min-w-0 flex-col gap-5 rounded-2xl border p-5 transition-shadow hover:shadow-card ${plan.recommended ? "border-primary/35 bg-primary-soft/25 ring-1 ring-primary/10" : "border-border bg-card"}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold tracking-tight">
-                        {plan.name}
-                      </h2>
-                      <Badge tone={plan.active ? "success" : "neutral"}>
-                        {plan.active ? "Available" : "Unavailable"}
-                      </Badge>
-                      {plan.badge && <Badge tone="info">{plan.badge}</Badge>}
-                      {plan.recommended && (
-                        <Badge tone="warning">Recommended</Badge>
-                      )}
-                    </div>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {plan.description}
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setEditing(structuredClone(plan))}
-                    aria-label={`Edit ${plan.name}`}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {plan.prices.map((v) => (
-                    <span
-                      key={v.quantity}
-                      className="min-w-28 rounded-xl border border-border bg-surface px-3.5 py-3 text-sm"
-                    >
-                      <strong className="block text-lg font-semibold tracking-tight tabular-nums">
-                        {formatPlanMoney(v.total)}
-                      </strong>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {planQuantity(plan, v.quantity)}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-                <ul className="space-y-1.5">
-                  {plan.features.map((feature, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-2 text-sm text-muted-foreground"
-                    >
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={plan.active}
-                      onChange={(e) =>
-                        updatePlan({ ...plan, active: e.target.checked })
-                      }
-                    />
-                    Available to organisers
-                  </label>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedId(plan.id);
-                      setSelectedQuantity(plan.prices[0].quantity);
-                      document
-                        .getElementById("organiser-plan-preview")
-                        ?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "start",
-                        });
-                    }}
-                  >
-                    Preview plan
-                  </Button>
-                </div>
-              </article>
-            ))}
-          </div>
-          {!filtered.length && (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No plans match these filters.
-            </p>
-          )}
-        </div>
-      </Card>
-      <Card>
-        <CardHeader
-          title="Checkout payment methods"
-          description="Available to all organiser purchases."
-        />
-        <fieldset className="flex flex-wrap gap-5 p-5">
-          <legend className="sr-only">Supported payment methods</legend>
-          {(
-            [
-              ["mtn_momo", "MTN Mobile Money"],
-              ["airtel_money", "Airtel Money"],
-            ] as const
-          ).map(([id, name]) => (
-            <label key={id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={draft.payment_methods.includes(id)}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    payment_methods: e.target.checked
-                      ? [...draft.payment_methods, id]
-                      : draft.payment_methods.filter((m) => m !== id),
-                  })
-                }
-              />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-      </Card>
-      <Card id="organiser-plan-preview">
-        <CardHeader
-          title="Organiser checkout preview"
-          description={
-            dirty
-              ? "Shows your unsaved draft. Save all plans to apply the new rates."
-              : "Shows the currently saved plan prices and availability."
-          }
-        />
-        <div className="space-y-5 p-5">
-          <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Preview plan">
-              <Select
-                value={selected.id}
-                onChange={(e) => {
-                  setSelectedId(e.target.value);
-                  setSelectedQuantity(1);
-                }}
-              >
-                {draft.plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.active ? "" : " (unavailable)"}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Post quantity or duration">
-              <Select
-                value={quantity}
-                onChange={(e) => setSelectedQuantity(Number(e.target.value))}
-              >
-                {selected.prices.map((v) => (
-                  <option key={v.quantity} value={v.quantity}>
-                    {planQuantity(selected, v.quantity)} ·{" "}
-                    {formatPlanMoney(v.total)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Payment method">
-              <Select
-                value={method ?? ""}
-                onChange={(e) =>
-                  setPaymentMethod(
-                    e.target
-                      .value as OrganiserCatalog["payment_methods"][number],
-                  )
-                }
-              >
-                {!draft.payment_methods.length && (
-                  <option value="">No payment method selected</option>
-                )}
-                {draft.payment_methods.map((m) => (
-                  <option key={m} value={m}>
-                    {m === "mtn_momo" ? "MTN Mobile Money" : "Airtel Money"}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          {previewError && (
-            <p role="alert" className="rounded-xl bg-warning-soft p-3 text-sm">
-              {previewError}
-            </p>
-          )}
-          {purchase && (
-            <div className="grid gap-5 md:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-border p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-semibold">
-                    {purchase.plan.name}
-                  </h3>
-                  {purchase.plan.badge && (
-                    <Badge tone="info">{purchase.plan.badge}</Badge>
-                  )}
-                </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {purchase.plan.description}
-                </p>
-                <p className="text-sm font-medium">{purchase.entitlement}</p>
-                <ul className="space-y-2">
-                  {purchase.plan.features.map((f, i) => (
-                    <li key={i} className="flex gap-2 text-sm">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col justify-center rounded-xl bg-muted p-5">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  Total due at checkout
-                </p>
-                <p
-                  className="mt-2 text-3xl font-bold tabular-nums"
-                  data-testid="checkout-total"
-                >
-                  {formatPlanMoney(purchase.total)}
-                </p>
-                <p className="mt-2 text-sm">
-                  {planQuantity(purchase.plan, purchase.quantity)} · One payment
-                </p>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {method
-                    ? `Pay with ${method === "mtn_momo" ? "MTN Mobile Money" : "Airtel Money"}.`
-                    : "Enable a payment method to offer this plan at checkout."}
-                </p>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  Preview only. No payment is taken.
-                </p>
-                {dirty ? (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Save all plans before setting up installments at this price.
-                  </p>
-                ) : (
-                  <Link
-                    className={buttonVariants({
-                      variant: "secondary",
-                      className: "mt-4",
-                    })}
-                    href={`/eventis/installments?product=${encodeURIComponent(purchase.plan.id)}&quantity=${purchase.quantity}`}
-                  >
-                    Set up installments for this purchase
-                  </Link>
-                )}
-              </div>
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            These are organiser publishing fees. Ticket prices and payments for
-            attending events remain organiser-controlled.
-          </p>
-        </div>
-      </Card>
-      {editing && (
-        <PlanEditor
+
+      {/* Edit / Create Plan Modal */}
+      {editing ? (
+        <PlanEditorModal
           plan={editing}
+          defaultVatRate={resolvePlanVatRate(editing, draft.vat)}
           onClose={() => setEditing(null)}
-          onSave={(p) => {
-            updatePlan(p);
+          onSave={(saved) => {
+            updatePlan(saved);
             setEditing(null);
-            setSelectedId(p.id);
-            setSelectedQuantity(p.prices[0].quantity);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }
-function PlanEditor({
+
+function PlanEditorModal({
   plan,
+  defaultVatRate,
   onClose,
   onSave,
 }: {
   plan: OrganiserPlan;
+  defaultVatRate: number;
   onClose: () => void;
   onSave: (plan: OrganiserPlan) => void;
 }) {
-  const [draft, setDraft] = useState(plan);
+  const [draft, setDraft] = useState<OrganiserPlan>(() => ({
+    ...structuredClone(plan),
+    vat_rate_percent: defaultVatRate,
+  }));
+  const [vatEnabled, setVatEnabled] = useState(defaultVatRate > 0);
+  const [vatRate, setVatRate] = useState(defaultVatRate > 0 ? defaultVatRate : 18);
   const [features, setFeatures] = useState(plan.features.join("\n"));
   const [error, setError] = useState("");
+
+  const isNew = !plan.name.trim();
+
+  const effectiveVatRate = vatEnabled ? vatRate : 0;
+  const firstTierTotal = draft.prices[0]?.total || 0;
+  const previewBreakdown = calculateVat(
+    firstTierTotal,
+    effectiveVatRate > 0 ? { enabled: true, rate_percent: effectiveVatRate } : undefined,
+  );
+
+  function updateTier(index: number, patch: Partial<{ quantity: number; total: number }>) {
+    setDraft((prev) => ({
+      ...prev,
+      prices: prev.prices.map((item, i) => (i === index ? { ...item, ...patch } : item)),
+    }));
+  }
+
+  function addTier() {
+    setDraft((prev) => {
+      const maxQty = prev.prices.reduce((m, p) => Math.max(m, p.quantity), 0);
+      const lastPrice = prev.prices[prev.prices.length - 1]?.total ?? 5000;
+      return {
+        ...prev,
+        prices: [...prev.prices, { quantity: maxQty + 1, total: lastPrice }],
+      };
+    });
+  }
+
+  function removeTier(index: number) {
+    setDraft((prev) => ({
+      ...prev,
+      prices: prev.prices.filter((_, i) => i !== index),
+    }));
+  }
+
   return (
     <Dialog
       open
       onClose={onClose}
-      title={plan.name ? `Edit ${plan.name}` : "Create organiser plan"}
-      description="Prices apply to all organisers choosing this plan."
+      size="lg"
+      title={isNew ? "Add plan" : `Edit ${plan.name}`}
+      description="Changes are staged in your draft until you click Save changes."
     >
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          const next = {
+          const next: OrganiserPlan = {
             ...draft,
             name: draft.name.trim(),
+            badge: draft.badge.trim(),
+            description: draft.description.trim(),
+            vat_rate_percent: effectiveVatRate,
             features: features
               .split("\n")
               .map((f) => f.trim())
@@ -648,143 +589,216 @@ function PlanEditor({
           try {
             validateOrganiserPlan(next);
             onSave(next);
-          } catch (e) {
-            setError(
-              e instanceof Error ? e.message : "Review the plan settings.",
-            );
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Review the plan fields.");
           }
         }}
       >
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/25 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive"
+          >
             {error}
           </p>
-        )}
-        <Field label="Plan name">
-          <Input
-            value={draft.name}
-            required
-            maxLength={120}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-        </Field>
-        <Field label="Billing period">
-          <Select
-            value={draft.interval}
-            onChange={(e) =>
-              setDraft({ ...draft, interval: e.target.value as PlanInterval })
-            }
-          >
-            <option value="post">Per post / post bundle</option>
-            <option value="month">Monthly</option>
-            <option value="quarter">Quarterly (3 months)</option>
-            <option value="year">Yearly</option>
-          </Select>
-        </Field>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Plan name">
+            <Input
+              value={draft.name}
+              required
+              maxLength={120}
+              placeholder="e.g. Monthly"
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Billing period">
+            <Select
+              value={draft.interval}
+              onChange={(e) =>
+                setDraft({ ...draft, interval: e.target.value as PlanInterval })
+              }
+            >
+              <option value="post">Per post / bundle</option>
+              <option value="month">Monthly</option>
+              <option value="quarter">Quarterly (3 months)</option>
+              <option value="year">Yearly</option>
+            </Select>
+          </Field>
+        </div>
+
         <Field label="Description">
           <textarea
-            className={textAreaClass}
+            className={TEXTAREA_CLASS}
             value={draft.description}
             maxLength={1000}
-            onChange={(e) =>
-              setDraft({ ...draft, description: e.target.value })
-            }
+            placeholder="Short summary shown to organisers"
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
           />
         </Field>
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold">
-            {draft.interval === "post" ? "Post quota and price" : "Duration and price"}
-          </legend>
-          <div className="flex items-end gap-2">
-            <Field label={draft.interval === "post" ? "Posts included" : `Duration in ${draft.interval}s`}>
-              <Input
-                required
-                type="number"
-                min="1"
-                max="100"
-                step="1"
-                value={draft.prices[0].quantity}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    prices: [{ ...draft.prices[0], quantity: Number(e.target.value) }],
-                  })
-                }
-              />
-            </Field>
-            <Field label="Total price (RWF)">
-              <Input
-                required
-                type="number"
-                min="1"
-                max="1000000000"
-                step="1"
-                value={draft.prices[0].total}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    prices: [{ ...draft.prices[0], total: Number(e.target.value) }],
-                  })
-                }
-              />
-            </Field>
+
+        {/* Pricing & VAT Section */}
+        <div className="space-y-3 rounded-xl border border-border bg-surface/40 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground">
+              {draft.interval === "post" ? "Post packs & pricing" : "Duration & pricing"}
+            </p>
+            {draft.prices.length < 10 ? (
+              <button
+                type="button"
+                onClick={addTier}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              >
+                <Plus className="h-3 w-3" aria-hidden /> Add option
+              </button>
+            ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {draft.interval === "post"
-              ? "Need a different post count at a different price? Create another plan card for it — each plan has exactly one price."
-              : "Need a different duration at a different price? Create another plan card for it — each plan has exactly one price."}
-          </p>
-        </fieldset>
-        <Field label="Benefits (one per line)">
+
+          <div className="space-y-2">
+            {draft.prices.map((tier, idx) => (
+              <div key={idx} className="grid grid-cols-12 items-end gap-2">
+                <div className="col-span-5">
+                  <Field
+                    label={
+                      draft.interval === "post"
+                        ? "Posts included"
+                        : `Duration (${draft.interval}s)`
+                    }
+                  >
+                    <Input
+                      required
+                      type="number"
+                      min="1"
+                      max="100"
+                      step="1"
+                      value={tier.quantity}
+                      onChange={(e) =>
+                        updateTier(idx, { quantity: Number(e.target.value) })
+                      }
+                    />
+                  </Field>
+                </div>
+                <div className={draft.prices.length > 1 ? "col-span-6" : "col-span-7"}>
+                  <Field label="Base price (RWF)">
+                    <Input
+                      required
+                      type="number"
+                      min="1"
+                      max="1000000000"
+                      step="1"
+                      value={tier.total}
+                      onChange={(e) => updateTier(idx, { total: Number(e.target.value) })}
+                    />
+                  </Field>
+                </div>
+                {draft.prices.length > 1 ? (
+                  <div className="col-span-1 flex justify-end pb-1">
+                    <button
+                      type="button"
+                      onClick={() => removeTier(idx)}
+                      aria-label="Remove price option"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+
+          {/* Per-Plan VAT Control */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
+            <Switch
+              checked={vatEnabled}
+              onChange={setVatEnabled}
+              label="Add VAT at checkout"
+            />
+            {vatEnabled ? (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="plan-vat-rate"
+                  className="text-xs text-muted-foreground"
+                >
+                  VAT rate
+                </label>
+                <div className="relative w-24">
+                  <Input
+                    id="plan-vat-rate"
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.5"
+                    value={vatRate}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val)) {
+                        setVatRate(Math.max(0, Math.min(50, val)));
+                      }
+                    }}
+                    className="pr-7 text-right tabular-nums"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                    %
+                  </span>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+            <span>{planEntitlement(draft, draft.prices[0]?.quantity || 1)}</span>
+            {firstTierTotal > 0 && previewBreakdown.vatAmount > 0 ? (
+              <span className="font-medium tabular-nums text-foreground">
+                {formatPlanMoney(previewBreakdown.subtotal)} + {previewBreakdown.vatRatePercent}%
+                VAT = {formatPlanMoney(previewBreakdown.total)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <Field label="Included benefits (one per line)">
           <textarea
-            className={textAreaClass}
+            className={TEXTAREA_CLASS}
             maxLength={4000}
             value={features}
             onChange={(e) => setFeatures(e.target.value)}
           />
         </Field>
-        <Field label="Badge">
-          <Input
-            value={draft.badge}
-            maxLength={80}
-            placeholder="e.g. Popular"
-            onChange={(e) => setDraft({ ...draft, badge: e.target.value })}
-          />
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={draft.recommended}
-            onChange={(e) =>
-              setDraft({ ...draft, recommended: e.target.checked })
-            }
-          />
-          Recommend this plan
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={draft.active}
-            onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
-          />
-          Available to organisers
-        </label>
-        <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-          {planEntitlement(draft, draft.prices[0].quantity || 1)}
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Label (optional)">
+            <Input
+              value={draft.badge}
+              maxLength={80}
+              placeholder="e.g. Popular, Best Value"
+              onChange={(e) => setDraft({ ...draft, badge: e.target.value })}
+            />
+          </Field>
+          <div className="flex flex-col justify-end gap-2.5 pb-1">
+            <Switch
+              checked={draft.recommended}
+              onChange={(recommended) => setDraft({ ...draft, recommended })}
+              label="Mark as recommended"
+            />
+            <Switch
+              checked={draft.active}
+              onChange={(active) => setDraft({ ...draft, active })}
+              label="Active for organisers"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">
-            <Check className="h-4 w-4" />
-            Update draft
+          <Button type="submit" size="sm">
+            Apply to draft
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Review the checkout preview, then save all plans to apply your
-          changes.
-        </p>
       </form>
     </Dialog>
   );

@@ -79,6 +79,7 @@ export interface AdminEvent {
 export interface SessionUser {
   id: string;
   phone: string;
+  email?: string | null;
   displayName: string | null;
   avatarUrl: string | null;
   roles: string[];

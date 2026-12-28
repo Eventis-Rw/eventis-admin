@@ -133,3 +133,25 @@ test("stored catalog round-trips without reverting changed prices or availabilit
   assert.equal(loaded.plans[2].active, false);
   assert.equal(defaultOrganiserCatalog().plans[0].prices[0].total, 2180);
 });
+test("exclusive VAT is added on top of plan subtotal when enabled", () => {
+  const catalog = defaultOrganiserCatalog();
+  catalog.vat = { enabled: true, rate_percent: 18 };
+  validateOrganiserCatalog(catalog);
+  const quote = organiserPurchase(catalog, "organiser_monthly", 1);
+  assert.equal(quote.subtotal, 18000);
+  assert.equal(quote.vatRatePercent, 18);
+  assert.equal(quote.vatAmount, 3240);
+  assert.equal(quote.total, 21240);
+
+  // Per-plan VAT overrides catalog default
+  catalog.vat = { enabled: false, rate_percent: 0 };
+  catalog.plans[1].vat_rate_percent = 18;
+  validateOrganiserCatalog(catalog);
+  const planQuote = organiserPurchase(catalog, "organiser_monthly", 1);
+  assert.equal(planQuote.vatRatePercent, 18);
+  assert.equal(planQuote.vatAmount, 3240);
+  assert.equal(planQuote.total, 21240);
+
+  catalog.plans[1].vat_rate_percent = 60;
+  assert.throws(() => validateOrganiserCatalog(catalog), /VAT rate/);
+});
