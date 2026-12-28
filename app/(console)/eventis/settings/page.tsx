@@ -1,38 +1,77 @@
 import type { Metadata } from "next";
-import { ConsoleRolesPanel, EventisSettingsPanel } from "@/components/eventis/console-settings-panel";
-import { Card, CardHeader } from "@/components/ui/card";
+import { redirect } from "next/navigation";
+
+import {
+  SettingsWorkspace,
+  type SettingsTab,
+} from "@/components/eventis/settings-workspace";
 import { ErrorState } from "@/components/ui/states";
 import { apiFetch, toResult } from "@/lib/api";
 import { USE_MOCK_DATA } from "@/lib/config";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
-import type { ConsoleRoles, EventisSettings } from "@/lib/eventis/console-settings";
+import type { AdminAccountProfile } from "@/lib/eventis/console-settings";
+import { loadAudit } from "@/lib/eventis/data";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Settings & roles" };
+export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
-  const { user, token } = await requireAdmin();
+const VALID_TABS: SettingsTab[] = ["account", "audit"];
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ user, token }, query] = await Promise.all([requireAdmin(), searchParams]);
+
+  // Redirect legacy links to the dedicated Super Admin Staff tab.
+  if (query.tab === "admins") redirect("/eventis/staff");
+  if (query.tab === "roles") redirect("/eventis/staff?tab=roles");
+
   const access = await loadConsoleAccess(token);
   if (!access) return <ErrorState message="Unable to load console permissions." />;
-  const [settings, roles] = await Promise.all([
-    !USE_MOCK_DATA && (access.unrestricted || access.permissions.includes("settings:manage"))
-      ? toResult(() => apiFetch<EventisSettings>("/admin/eventis/settings", { token })) : null,
-    !USE_MOCK_DATA && access.unrestricted
-      ? toResult(() => apiFetch<ConsoleRoles>("/admin/console-roles", { token })) : null,
+
+  const canReadAudit =
+    access.unrestricted || access.permissions.includes("audit:read");
+
+  const [myAccountRes, auditEntries] = await Promise.all([
+    !USE_MOCK_DATA
+      ? toResult(() => apiFetch<AdminAccountProfile>("/admin/me/account", { token }))
+      : null,
+    canReadAudit ? loadAudit().catch(() => null) : Promise.resolve(null),
   ]);
 
+  const fallbackAccount: AdminAccountProfile = {
+    id: user.id,
+    displayName: user.displayName,
+    email: user.email ?? null,
+    phone: user.phone,
+    avatarUrl: user.avatarUrl,
+    status: "ACTIVE",
+    consoleRoleId: null,
+    consoleRoleName: null,
+    unrestricted: access.unrestricted,
+    hasPassword: true,
+    activeSessions: 1,
+    lastSeenAt: null,
+    createdAt: user.createdAt,
+  };
+
+  const account = myAccountRes?.ok ? myAccountRes.data : fallbackAccount;
+  const initialTab = VALID_TABS.includes(query.tab as SettingsTab)
+    ? (query.tab as SettingsTab)
+    : undefined;
+
+  const eventisAuditEntries = auditEntries
+    ? auditEntries.filter((entry) => !entry.action.toLowerCase().startsWith("findlove."))
+    : null;
+
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader title="Your session" />
-        <div className="space-y-1 p-5 text-sm">
-          <p className="font-semibold">{user.displayName || user.phone}</p>
-          <p className="text-muted-foreground">{access.unrestricted ? "Unrestricted administrator" : "Custom console role"}</p>
-        </div>
-      </Card>
-      {USE_MOCK_DATA ? <p className="text-sm text-muted-foreground">Global settings and console roles are available in API mode.</p> : null}
-      {settings?.ok ? <EventisSettingsPanel settings={settings.data} /> : settings ? <ErrorState message={settings.error} /> : null}
-      {roles?.ok ? <ConsoleRolesPanel data={roles.data} actorId={user.id} /> : roles ? <ErrorState message={roles.error} /> : null}
-    </div>
+    <SettingsWorkspace
+      account={account}
+      auditEntries={eventisAuditEntries}
+      canReadAudit={canReadAudit}
+      initialTab={initialTab}
+    />
   );
 }

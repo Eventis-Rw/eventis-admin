@@ -117,7 +117,33 @@ export function MembershipWorkspace({
           crypto.randomUUID(),
         );
         if (!result.ok) throw new Error(result.error);
-        setLiveSnapshot(result.data);
+        setLiveSnapshot((prev) => {
+          if (!prev) return result.data;
+          const prevById = new Map(prev.state.members.map((m) => [m.id, m]));
+          return {
+            ...result.data,
+            state: {
+              ...result.data.state,
+              members: result.data.state.members.map((m) => {
+                const old = prevById.get(m.id);
+                return {
+                  ...m,
+                  avatarUrl: m.avatarUrl || old?.avatarUrl || null,
+                  ...(m.photos?.length
+                    ? { photos: m.photos }
+                    : old?.photos?.length
+                      ? { photos: old.photos }
+                      : {}),
+                  ...(m.photoItems?.length
+                    ? { photoItems: m.photoItems }
+                    : old?.photoItems?.length
+                      ? { photoItems: old.photoItems }
+                      : {}),
+                };
+              }),
+            },
+          };
+        });
         setNow(Date.now());
         setError("");
         setMessage("Saved. Related screens are updated.");
@@ -151,7 +177,7 @@ export function MembershipWorkspace({
   const props = { state: parsed.state, now, mutate, live: !!liveSnapshot };
   return (
     <div className="space-y-6">
-      {view !== "overview" ? (
+      {view !== "overview" && view !== "members" && view !== "plans" ? (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">

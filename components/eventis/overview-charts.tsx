@@ -128,9 +128,9 @@ export function AreaTrendChart({
               />
               <text
                 x={padLeft - 8}
-                y={y + 3.5}
+                y={y + 4}
                 textAnchor="end"
-                fontSize={10}
+                fontSize={11.5}
                 fill="var(--muted-foreground)"
               >
                 {tickVal}
@@ -174,11 +174,11 @@ export function AreaTrendChart({
               {showTick ? (
                 <text
                   x={point.x}
-                  y={height - 8}
+                  y={height - 7}
                   textAnchor="middle"
-                  fontSize={10.5}
+                  fontSize={11.5}
                   fill={isHovered ? "var(--foreground)" : "var(--muted-foreground)"}
-                  fontWeight={isHovered ? 600 : 400}
+                  fontWeight={isHovered ? 600 : 500}
                 >
                   {point.label}
                 </text>
@@ -217,10 +217,10 @@ export function AreaTrendChart({
           }}
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-border bg-card/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
         >
-          <p className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+          <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">
             {activePoint.fullLabel}
           </p>
-          <p className="whitespace-nowrap text-xs font-bold tabular-nums text-foreground">
+          <p className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">
             {fmtNumber(activePoint.value)}{" "}
             <span className="font-normal text-muted-foreground">{unitLabel}</span>
           </p>
@@ -318,7 +318,7 @@ export function InteractiveDonutChart({
           <span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
             {fmtNumber(centerValue)}
           </span>
-          <span className="mt-0.5 max-w-[92px] truncate text-[11px] font-medium text-muted-foreground">
+          <span className="mt-0.5 max-w-[96px] truncate text-xs font-medium text-muted-foreground">
             {centerSub}
           </span>
         </div>
@@ -334,11 +334,11 @@ export function InteractiveDonutChart({
               onMouseEnter={() => setHovered(slice.label)}
               onMouseLeave={() => setHovered(null)}
               className={cn(
-                "flex cursor-default items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-colors",
+                "flex cursor-default items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm transition-colors",
                 isHovered && "bg-muted/60",
               )}
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2.5">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ background: slice.color }}
@@ -346,9 +346,9 @@ export function InteractiveDonutChart({
                 />
                 <span className="truncate font-medium text-foreground/90">{slice.label}</span>
               </span>
-              <span className="flex shrink-0 items-center gap-2 tabular-nums">
+              <span className="flex shrink-0 items-center gap-2.5 tabular-nums">
                 <span className="font-semibold text-foreground">{fmtNumber(slice.value)}</span>
-                <span className="w-8 text-right text-[11px] text-muted-foreground">{pct}%</span>
+                <span className="w-9 text-right text-xs text-muted-foreground">{pct}%</span>
               </span>
             </li>
           );
@@ -407,7 +407,7 @@ export function WeeklyCapsuleBarChart({
               {highlighted ? (
                 <div
                   style={{ bottom: `calc(${pct}% + 8px)` }}
-                  className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2 py-0.5 text-[11px] font-semibold tabular-nums text-foreground shadow-md"
+                  className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2 py-0.5 text-xs font-semibold tabular-nums text-foreground shadow-md"
                 >
                   {fmtNumber(point.value)}
                 </div>
@@ -429,7 +429,7 @@ export function WeeklyCapsuleBarChart({
 
             <span
               className={cn(
-                "text-[11px] font-semibold transition-colors",
+                "text-xs font-semibold transition-colors",
                 highlighted ? "text-foreground" : "text-muted-foreground",
               )}
             >
@@ -457,7 +457,7 @@ export function HorizontalBarChart({
 
   if (items.length === 0 || total === 0) {
     return (
-      <p className="py-10 text-center text-xs text-muted-foreground">{emptyLabel}</p>
+      <p className="py-10 text-center text-sm text-muted-foreground">{emptyLabel}</p>
     );
   }
 
@@ -469,11 +469,11 @@ export function HorizontalBarChart({
         const color = item.color ?? (index === 0 ? "var(--primary)" : "var(--accent)");
         return (
           <div key={item.label} className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate font-medium text-foreground">{item.label}</span>
               <span className="shrink-0 tabular-nums text-muted-foreground">
                 <strong className="font-semibold text-foreground">{fmtNumber(item.value)}</strong>{" "}
-                ({sharePct}%)
+                <span className="text-xs">({sharePct}%)</span>
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -534,16 +534,16 @@ export function SemiCircleGauge({
           <span className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
             {clamped}%
           </span>
-          <span className="text-[11px] font-medium text-muted-foreground">{sublabel}</span>
+          <span className="text-xs font-medium text-muted-foreground">{sublabel}</span>
         </div>
       </div>
 
-      <div className="mt-4 w-full space-y-2.5 border-t border-border/70 pt-4">
+      <div className="mt-4 w-full space-y-3 border-t border-border/70 pt-4">
         {metrics.map((metric) => {
           const val = Math.max(0, Math.min(100, Math.round(metric.value)));
           return (
-            <div key={metric.label} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
+            <div key={metric.label} className="space-y-1.5">
+              <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{metric.label}</span>
                 <span className="font-semibold tabular-nums text-foreground">{val}%</span>
               </div>

@@ -6,12 +6,14 @@ import {
   type OrganiserRenewalRow,
   type RenewalBucket,
 } from "@/components/eventis/organiser-renewals-view";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { ErrorState } from "@/components/ui/states";
 import { apiFetch, toResult } from "@/lib/api";
 import { loadAutomaticPaymentsBatch } from "@/lib/automatic-payments/data";
 import type { AdminPaymentItem } from "@/lib/automatic-payments/types";
 import { USE_MOCK_DATA } from "@/lib/config";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
+import { loadOrganiserQueueCounts } from "@/lib/eventis/organiser-counts";
 import { indexOrganisationsByOwner } from "@/lib/eventis/organiser-kind";
 import {
   loadEnrichedUsers,
@@ -89,7 +91,8 @@ export default async function OrganiserRenewalsPage() {
   const canReadAuto =
     unrestricted || Boolean(access?.permissions.includes("payments:subscriptions:manage"));
 
-  const [usersRes, orgsRes, appsRes, manualRes, autoRes, subsRes] = await Promise.all([
+  const [usersRes, orgsRes, appsRes, manualRes, autoRes, subsRes, queueCounts] =
+    await Promise.all([
     loadEnrichedUsers(token),
     loadOrganisations(token),
     !USE_MOCK_DATA
@@ -159,6 +162,9 @@ export default async function OrganiserRenewalsPage() {
           return items;
         })
       : Promise.resolve(null),
+    USE_MOCK_DATA
+      ? Promise.resolve({ pendingApplications: 0, pendingRenewals: 0 })
+      : loadOrganiserQueueCounts(token),
   ]);
 
   if (manualRes && !manualRes.ok && (!autoRes || !autoRes.ok)) {
@@ -310,5 +316,27 @@ export default async function OrganiserRenewalsPage() {
     return Date.parse(b.createdAt) - Date.parse(a.createdAt);
   });
 
-  return <OrganiserRenewalsView rows={rows} canManage={canManage} />;
+  return (
+    <div className="space-y-6">
+      <SectionTabs
+        ariaLabel="Organisers sections"
+        tabs={[
+          { label: "Organisers", href: "/eventis/organisers" },
+          {
+            label: "Applications",
+            href: "/eventis/organisers/applications",
+            count: queueCounts.pendingApplications,
+            highlight: true,
+          },
+          {
+            label: "Renewals",
+            href: "/eventis/organisers/renewals",
+            count: queueCounts.pendingRenewals,
+            highlight: true,
+          },
+        ]}
+      />
+      <OrganiserRenewalsView rows={rows} canManage={canManage} />
+    </div>
+  );
 }

@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface OverlayProps {
@@ -60,8 +59,17 @@ function Overlay({
           : "max-w-md";
 
   return (
-    <div className={cn("fixed inset-0 z-50 flex", variant === "dialog" ? "items-center justify-center p-4" : "justify-end")}>
-      <div className="absolute inset-0 bg-overlay backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex",
+        variant === "dialog" ? "items-center justify-center p-4 sm:p-6" : "justify-end p-2 sm:p-3",
+      )}
+    >
+      <div
+        className="absolute inset-0 bg-black/70 backdrop-blur-[3px] transition-opacity"
+        onClick={onClose}
+        aria-hidden
+      />
       <div
         ref={panelRef}
         role="dialog"
@@ -69,23 +77,41 @@ function Overlay({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "relative flex flex-col border border-border bg-card shadow-2xl focus:outline-none",
+          "relative flex flex-col overflow-hidden border border-border/90 bg-card text-foreground ring-1 ring-inset ring-white/[0.05] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.72)] focus:outline-none",
           variant === "dialog"
-            ? `max-h-[90vh] w-full ${dialogWidth} rounded-2xl`
-            : "h-full w-full max-w-lg rounded-l-2xl",
+            ? `max-h-[88vh] w-full ${dialogWidth} rounded-xl`
+            : "h-full w-full max-w-xl rounded-xl",
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <div>
-            <h2 id={titleId} className="text-base font-semibold">{title}</h2>
-            {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
+        <div className="flex items-start justify-between gap-4 border-b border-border/80 px-6 py-4">
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className="truncate text-[15px] font-bold tracking-tight text-foreground"
+            >
+              {title}
+            </h2>
+            {description ? (
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
           </div>
-          <Button variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4" />
-          </Button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-1 -mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div> : null}
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {footer ? (
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border/80 bg-surface/40 px-6 py-3.5">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>
   );

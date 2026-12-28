@@ -4,10 +4,77 @@ import { revalidatePath } from "next/cache";
 
 import { apiFetch } from "@/lib/api";
 import { requirePermission } from "@/lib/session";
+import type { AdminChatEvidence, ChatConversationSummary } from "@/types";
 import type { ActionResult } from "../users/actions";
 
 function failure(error: unknown, fallback: string): ActionResult {
   return { ok: false, message: error instanceof Error ? error.message : fallback };
+}
+
+export async function fetchChatConversationAction(
+  conversationId: string,
+): Promise<{ ok: true; data: ChatConversationSummary } | { ok: false; message: string }> {
+  try {
+    const { token } = await requirePermission("chat:view");
+    const data = await apiFetch<ChatConversationSummary>(
+      `/admin/chat/conversations/${encodeURIComponent(conversationId)}`,
+      { token },
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Could not load conversation details.",
+    };
+  }
+}
+
+export async function loadChatEvidenceAction(
+  conversationId: string,
+  input: {
+    caseReference: string;
+    reason: string;
+    mode?: "inspect" | "export_json" | "export_pdf";
+    includeDeleted?: boolean;
+    limit?: number;
+    from?: string;
+    to?: string;
+  },
+): Promise<{ ok: true; data: AdminChatEvidence } | { ok: false; message: string }> {
+  const caseReference = input.caseReference.trim();
+  const reason = input.reason.trim();
+  if (caseReference.length < 2) {
+    return { ok: false, message: "Enter a case or report reference (at least 2 characters)." };
+  }
+  if (reason.length < 3) {
+    return { ok: false, message: "Enter a justification for accessing this transcript." };
+  }
+  try {
+    const { token } = await requirePermission("chat:moderation:manage");
+    const data = await apiFetch<AdminChatEvidence>(
+      `/admin/chat/conversations/${encodeURIComponent(conversationId)}/evidence`,
+      {
+        token,
+        method: "POST",
+        body: {
+          caseReference,
+          reason,
+          mode: input.mode ?? "inspect",
+          includeDeleted: input.includeDeleted ?? true,
+          limit: input.limit ?? 500,
+          ...(input.from ? { from: input.from } : {}),
+          ...(input.to ? { to: input.to } : {}),
+        },
+      },
+    );
+    revalidatePath("/eventis/audit");
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Could not load chat evidence.",
+    };
+  }
 }
 
 export async function setConversationStatusAction(

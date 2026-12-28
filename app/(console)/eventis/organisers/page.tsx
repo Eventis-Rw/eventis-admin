@@ -5,6 +5,7 @@ import {
   type OrganiserSubscriptionInfo,
   type UnifiedOrganiserRow,
 } from "@/components/eventis/organisers-table";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { ErrorState } from "@/components/ui/states";
 import { apiFetch, toResult } from "@/lib/api";
 import { loadAutomaticPaymentsBatch } from "@/lib/automatic-payments/data";
@@ -12,6 +13,7 @@ import type { AdminPaymentItem } from "@/lib/automatic-payments/types";
 import { USE_MOCK_DATA } from "@/lib/config";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
 import { loadEvents } from "@/lib/eventis/data";
+import { loadOrganiserQueueCounts } from "@/lib/eventis/organiser-counts";
 import { indexOrganisationsByOwner, resolveOrganiserKind } from "@/lib/eventis/organiser-kind";
 import { loadEnrichedUsers, loadOrganisations } from "@/lib/eventis/platform-data";
 import { fullName } from "@/lib/format";
@@ -57,8 +59,16 @@ export default async function OrganisersPage() {
   const canReadAutoPayments =
     unrestricted || Boolean(access?.permissions.includes("payments:subscriptions:manage"));
 
-  const [users, events, organisations, verificationsRes, paymentsRes, autoPaymentsRes, subscriptionsRes] =
-    await Promise.all([
+  const [
+    users,
+    events,
+    organisations,
+    verificationsRes,
+    paymentsRes,
+    autoPaymentsRes,
+    subscriptionsRes,
+    queueCounts,
+  ] = await Promise.all([
       loadEnrichedUsers(token),
       loadEvents(token),
       loadOrganisations(token),
@@ -121,6 +131,9 @@ export default async function OrganisersPage() {
             return items;
           })
         : Promise.resolve(null),
+      USE_MOCK_DATA
+        ? Promise.resolve({ pendingApplications: 0, pendingRenewals: 0 })
+        : loadOrganiserQueueCounts(token),
     ]);
 
   const nowMs = currentTimestamp();
@@ -272,5 +285,27 @@ export default async function OrganisersPage() {
     return <ErrorState message={users.error} />;
   }
 
-  return <OrganisersTable rows={unifiedRows} eventsAvailable={events.ok} />;
+  return (
+    <div className="space-y-6">
+      <SectionTabs
+        ariaLabel="Organisers sections"
+        tabs={[
+          { label: "Organisers", href: "/eventis/organisers" },
+          {
+            label: "Applications",
+            href: "/eventis/organisers/applications",
+            count: queueCounts.pendingApplications,
+            highlight: true,
+          },
+          {
+            label: "Renewals",
+            href: "/eventis/organisers/renewals",
+            count: queueCounts.pendingRenewals,
+            highlight: true,
+          },
+        ]}
+      />
+      <OrganisersTable rows={unifiedRows} eventsAvailable={events.ok} />
+    </div>
+  );
 }

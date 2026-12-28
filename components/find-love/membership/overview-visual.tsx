@@ -9,7 +9,6 @@ import {
   Heart,
   ShieldCheck,
   Sparkles,
-  Users,
 } from "lucide-react";
 
 import {
@@ -21,7 +20,6 @@ import {
   type CategoryBar,
   type SeriesPoint,
 } from "@/components/eventis/overview-charts";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import {
@@ -139,7 +137,14 @@ export function FindLoveOverviewVisual({
       const label = member.country?.trim() || "Unknown";
       countryCounts.set(label, (countryCounts.get(label) ?? 0) + 1);
     }
-    const palette = ["var(--primary)", "#f5b82e", "var(--success)", "#38bdf8", "#a855f7", "#9ca3af"];
+    const palette = [
+      "var(--primary)",
+      "var(--accent)",
+      "rgba(255, 31, 107, 0.55)",
+      "#94a3b8",
+      "#64748b",
+      "#475569",
+    ];
     const sortedCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]);
     const topCountries = sortedCountries.slice(0, 5);
     const otherCountries = sortedCountries.slice(5).reduce((sum, [, count]) => sum + count, 0);
@@ -217,7 +222,7 @@ export function FindLoveOverviewVisual({
 
   const metricConfig: Record<TrendMetric, { label: string; unit: string; color: string }> = {
     payments: { label: "Memberships", unit: "confirmed", color: "var(--primary)" },
-    activity: { label: "Operations", unit: "actions", color: "#38bdf8" },
+    activity: { label: "Operations", unit: "actions", color: "var(--accent)" },
   };
   const activeMetric = metricConfig[metric];
 
@@ -226,10 +231,10 @@ export function FindLoveOverviewVisual({
       {/* Executive Greeting Header */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-sm font-medium text-muted-foreground">
             {greeting.dateLabel || "Find Love Console"}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {greeting.salutation}, {firstName}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -240,17 +245,17 @@ export function FindLoveOverviewVisual({
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/find-love/verification"
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
-            <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
+            <BadgeCheck className="h-4 w-4" aria-hidden />
             <span>Review Verifications</span>
           </Link>
           <Link
             href="/find-love/users"
-            className="glass-panel inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+            className="glass-panel inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
           >
             <span>Manage Members</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden />
           </Link>
         </div>
       </section>
@@ -262,19 +267,20 @@ export function FindLoveOverviewVisual({
           className="glass-panel group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/20 via-card/75 to-card/65 p-5 transition-all hover:border-primary/65"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-foreground/90">Total Members</span>
+            <span className="text-sm font-medium text-foreground/90">Total Members</span>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/30 bg-card/70 text-primary backdrop-blur-md transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+          <p className="mt-3 text-[34px] font-bold leading-none tracking-tight tabular-nums text-foreground">
             {fmtNumber(metrics.totalMembers)}
           </p>
-          <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="rounded-md bg-primary-soft px-2 py-0.5 font-semibold text-primary">
+          <div className="mt-3.5 flex items-center gap-2 text-sm">
+            <span className="font-semibold tabular-nums text-primary">
               {fmtNumber(metrics.accessEnabled)} access enabled
             </span>
-            <span className="truncate text-muted-foreground">
+            <span className="text-muted-foreground/60" aria-hidden>·</span>
+            <span className="truncate text-muted-foreground tabular-nums">
               {fmtNumber(metrics.activeAccounts)} active
             </span>
           </div>
@@ -285,26 +291,25 @@ export function FindLoveOverviewVisual({
           className="glass-panel group flex flex-col justify-between rounded-2xl border p-5 transition-colors hover:border-primary/45"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Verified Adults (18+)</span>
+            <span className="text-sm font-medium text-muted-foreground">Verified Adults (18+)</span>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-surface/70 text-foreground/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary">
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+          <p className="mt-3 text-[34px] font-bold leading-none tracking-tight tabular-nums text-foreground">
             {fmtNumber(metrics.verifiedMembers)}
           </p>
-          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="mt-3.5 flex items-center gap-2 text-sm text-muted-foreground">
             <span
               className={cn(
-                "rounded-md px-2 py-0.5 font-semibold",
-                metrics.pendingVerifications > 0
-                  ? "bg-warning-soft text-warning"
-                  : "bg-success-soft text-success",
+                "font-semibold tabular-nums",
+                metrics.pendingVerifications > 0 ? "text-warning" : "text-success",
               )}
             >
               {fmtNumber(metrics.pendingVerifications)} pending
             </span>
-            <span className="truncate">{metrics.verificationRate}% verified</span>
+            <span className="text-muted-foreground/60" aria-hidden>·</span>
+            <span className="truncate tabular-nums">{metrics.verificationRate}% verified</span>
           </div>
         </Link>
 
@@ -313,19 +318,20 @@ export function FindLoveOverviewVisual({
           className="glass-panel group flex flex-col justify-between rounded-2xl border p-5 transition-colors hover:border-primary/45"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Active Memberships</span>
+            <span className="text-sm font-medium text-muted-foreground">Active Memberships</span>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-surface/70 text-foreground/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary">
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+          <p className="mt-3 text-[34px] font-bold leading-none tracking-tight tabular-nums text-foreground">
             {fmtNumber(metrics.activeMembershipsCount)}
           </p>
-          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-md bg-primary-soft px-2 py-0.5 font-semibold text-primary">
+          <div className="mt-3.5 flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-semibold tabular-nums text-primary">
               {fmtNumber(metrics.activePrivate)} Private VIP
             </span>
-            <span className="truncate">{fmtNumber(metrics.activePublic)} Public</span>
+            <span className="text-muted-foreground/60" aria-hidden>·</span>
+            <span className="truncate tabular-nums">{fmtNumber(metrics.activePublic)} Public</span>
           </div>
         </Link>
 
@@ -334,18 +340,19 @@ export function FindLoveOverviewVisual({
           className="glass-panel group flex flex-col justify-between rounded-2xl border p-5 transition-colors hover:border-primary/45"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Safety & Reports</span>
+            <span className="text-sm font-medium text-muted-foreground">Safety & Reports</span>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-surface/70 text-foreground/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary">
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+          <p className="mt-3 text-[34px] font-bold leading-none tracking-tight tabular-nums text-foreground">
             {fmtNumber(metrics.openReports)}
           </p>
-          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-md bg-success-soft px-2 py-0.5 font-semibold text-success">
+          <div className="mt-3.5 flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-semibold tabular-nums text-success">
               {fmtNumber(metrics.resolvedReports)} resolved
             </span>
+            <span className="text-muted-foreground/60" aria-hidden>·</span>
             <span className="truncate">open queue</span>
           </div>
         </Link>
@@ -355,15 +362,15 @@ export function FindLoveOverviewVisual({
       <section aria-label="Tier breakdown" className="grid gap-3 sm:grid-cols-3">
         <Link
           href="/find-love/users"
-          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors hover:border-primary/40"
+          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors hover:border-primary/40"
         >
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-foreground/80">
               <Heart className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Public Tier Members</p>
-              <p className="text-sm font-bold tabular-nums text-foreground">
+              <p className="text-xs font-medium text-muted-foreground">Public Tier Members</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums text-foreground">
                 {fmtNumber(metrics.publicMembers)}
               </p>
             </div>
@@ -373,15 +380,15 @@ export function FindLoveOverviewVisual({
 
         <Link
           href="/find-love/users"
-          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors hover:border-primary/40"
+          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors hover:border-primary/40"
         >
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
               <Crown className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Private VIP Members</p>
-              <p className="text-sm font-bold tabular-nums text-foreground">
+              <p className="text-xs font-medium text-muted-foreground">Private VIP Members</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums text-foreground">
                 {fmtNumber(metrics.privateMembers)}
               </p>
             </div>
@@ -391,15 +398,15 @@ export function FindLoveOverviewVisual({
 
         <Link
           href="/find-love/settings"
-          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors hover:border-primary/40"
+          className="glass-panel flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors hover:border-primary/40"
         >
           <div className="flex items-center gap-3">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success">
               <ShieldCheck className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Verified & Active</p>
-              <p className="text-sm font-bold tabular-nums text-foreground">
+              <p className="text-xs font-medium text-muted-foreground">Verified & Active</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums text-foreground">
                 {fmtNumber(metrics.accessEnabled)} / {fmtNumber(metrics.totalMembers)}
               </p>
             </div>
@@ -413,10 +420,10 @@ export function FindLoveOverviewVisual({
         <Card className="xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Membership & Operations Trend
               </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {fmtNumber(periodTotal)} {activeMetric.unit} over the last{" "}
                 {range === "7d" ? "7 days" : range === "14d" ? "14 days" : "30 days"} (Kigali time)
               </p>
@@ -436,7 +443,7 @@ export function FindLoveOverviewVisual({
                     aria-selected={metric === key}
                     onClick={() => setMetric(key)}
                     className={cn(
-                      "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors",
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                       metric === key
                         ? "bg-card text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
@@ -460,7 +467,7 @@ export function FindLoveOverviewVisual({
                     aria-selected={range === key}
                     onClick={() => setRange(key)}
                     className={cn(
-                      "rounded-lg px-2 py-1 text-[11px] font-semibold uppercase transition-colors",
+                      "rounded-lg px-2.5 py-1.5 text-xs font-semibold uppercase transition-colors",
                       range === key
                         ? "bg-card text-primary shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
@@ -491,8 +498,8 @@ export function FindLoveOverviewVisual({
           <div className="p-5">
             <InteractiveDonutChart
               slices={[
-                { label: "Public", value: metrics.publicMembers, color: "var(--primary)" },
-                { label: "Private VIP", value: metrics.privateMembers, color: "#f5b82e" },
+                { label: "Private VIP", value: metrics.privateMembers, color: "var(--primary)" },
+                { label: "Public", value: metrics.publicMembers, color: "#94a3b8" },
               ]}
               centerLabel="members"
               ariaLabel="Find Love tier distribution"
@@ -525,11 +532,11 @@ export function FindLoveOverviewVisual({
             <InteractiveDonutChart
               slices={[
                 { label: "Verified", value: metrics.verifiedMembers, color: "var(--success)" },
-                { label: "Pending", value: metrics.pendingVerifications, color: "#f5b82e" },
+                { label: "Pending", value: metrics.pendingVerifications, color: "var(--warning)" },
                 {
                   label: "Resubmission",
                   value: metrics.resubmissionRequired,
-                  color: "#38bdf8",
+                  color: "var(--accent)",
                 },
                 {
                   label: "Rejected",
@@ -567,7 +574,7 @@ export function FindLoveOverviewVisual({
                 {
                   label: "Safety report resolution",
                   value: metrics.reportResolutionRate,
-                  color: "#38bdf8",
+                  color: "var(--accent)",
                 },
               ]}
             />
@@ -603,10 +610,10 @@ export function FindLoveOverviewVisual({
             action={
               <Link
                 href="/find-love/audit"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
               >
                 <span>View audit log</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                <ArrowUpRight className="h-4 w-4" aria-hidden />
               </Link>
             }
           />
@@ -620,26 +627,36 @@ export function FindLoveOverviewVisual({
               {state.audit.slice(0, 5).map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-muted/30"
+                  className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-muted/30"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface text-primary ring-1 ring-border/70">
-                      <Users className="h-3.5 w-3.5" aria-hidden />
-                    </span>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary"
+                      aria-hidden
+                    />
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-foreground">
-                        {entry.action}{" "}
-                        <span className="font-normal text-muted-foreground">· {entry.target}</span>
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {entry.action}
+                        {entry.target ? (
+                          <span className="font-normal text-muted-foreground">
+                            {" "}
+                            · {entry.target}
+                          </span>
+                        ) : null}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {entry.actorName ? `${entry.actorName} · ` : ""}
+                      <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                        {entry.actorName ? (
+                          <span className="font-medium text-foreground/80">
+                            {entry.actorName} ·{" "}
+                          </span>
+                        ) : null}
                         {entry.details || entry.reason}
                       </p>
                     </div>
                   </div>
-                  <Badge tone="neutral" className="shrink-0 font-medium">
+                  <time className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
                     {fmtDateTime(entry.at)}
-                  </Badge>
+                  </time>
                 </li>
               ))}
             </ol>

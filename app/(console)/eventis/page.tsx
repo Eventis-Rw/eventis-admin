@@ -19,7 +19,7 @@ import {
 import { fullName } from "@/lib/format";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Dashboard" };
 
 const DAY_MS = 86_400_000;
 const KIGALI_OFFSET_MS = 2 * 3_600_000;

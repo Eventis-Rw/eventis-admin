@@ -14,6 +14,8 @@ import {
   LogOut,
   Menu,
   Search,
+  Settings,
+  ShieldCheck,
   Trash2,
   Upload,
   User as UserIcon,
@@ -91,16 +93,14 @@ export function ConsoleTopbar({
       ? accessibleHrefs.has("/find-love/notifications")
         ? "/find-love/notifications"
         : null
-      : accessibleHrefs.has("/eventis/live/host-requests")
-        ? "/eventis/live/host-requests"
+      : accessibleHrefs.has("/eventis/moderation")
+        ? "/eventis/moderation"
         : accessibleHrefs.has("/eventis/activity")
           ? "/eventis/activity"
           : null;
 
   const showAlertDot =
-    platform.id === "eventis" &&
-    pendingLiveHostRequests > 0 &&
-    alertsHref === "/eventis/live/host-requests";
+    platform.id === "eventis" && pendingLiveHostRequests > 0 && Boolean(alertsHref);
 
   return (
     <>
@@ -130,11 +130,9 @@ export function ConsoleTopbar({
                   : "Notifications & alerts"
               }
               title={
-                showAlertDot
-                  ? `${pendingLiveHostRequests} go-live request${pendingLiveHostRequests === 1 ? "" : "s"} pending review`
-                  : platform.id === "find-love"
-                    ? "Notifications"
-                    : "Go-live requests & alerts"
+                platform.id === "find-love"
+                  ? "Notifications"
+                  : "Complaints & safety alerts"
               }
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
             >
@@ -145,7 +143,11 @@ export function ConsoleTopbar({
             </Link>
           ) : null}
 
-          <AccountMenu user={effectiveUser} onOpenProfile={() => setProfileOpen(true)} />
+          <AccountMenu
+            user={effectiveUser}
+            platformId={platform.id}
+            onOpenProfile={() => setProfileOpen(true)}
+          />
         </div>
       </header>
 
@@ -611,9 +613,11 @@ function GlobalSearch() {
 
 function AccountMenu({
   user,
+  platformId,
   onOpenProfile,
 }: {
   user: TopbarUser;
+  platformId: PlatformId;
   onOpenProfile: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -636,6 +640,7 @@ function AccountMenu({
   }, [open]);
 
   const subtitle = user.email || (user.phone && user.phone !== user.name ? user.phone : null);
+  const settingsBase = platformId === "find-love" ? "/find-love/settings" : "/eventis/settings";
 
   return (
     <div ref={containerRef} className="relative pl-0.5 sm:pl-1">
@@ -674,28 +679,57 @@ function AccountMenu({
         <div
           role="menu"
           aria-label="Account actions"
-          className="absolute right-0 top-full z-30 mt-2 w-48 origin-top-right rounded-2xl border border-border bg-card p-1.5 shadow-2xl"
+          className="absolute right-0 top-full z-30 mt-2 w-56 origin-top-right rounded-xl border border-border/90 bg-card p-1.5 ring-1 ring-inset ring-white/[0.05] shadow-[0_20px_48px_-12px_rgba(0,0,0,0.72)]"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOpenProfile();
-            }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <UserIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <span>Profile</span>
-          </button>
+          <div className="border-b border-border/70 px-3 py-2">
+            <p className="truncate text-xs font-semibold text-foreground">{user.name}</p>
+            {subtitle ? (
+              <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
+            ) : null}
+          </div>
 
-          <div className="my-1 border-t border-border" />
+          <div className="py-1">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onOpenProfile();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <UserIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              <span>Edit profile</span>
+            </button>
+
+            <Link
+              href="/eventis/settings?tab=account"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              <span>Account &amp; security</span>
+            </Link>
+
+            <Link
+              href={settingsBase}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Settings className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              <span>Console settings</span>
+            </Link>
+          </div>
+
+          <div className="my-1 border-t border-border/70" />
 
           <form action={logoutAction}>
             <button
               type="submit"
               role="menuitem"
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive-soft"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive-soft"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden />
               <span>Log out</span>

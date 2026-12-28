@@ -1,8 +1,9 @@
 "use server";
 
 import { apiFetch } from "@/lib/api";
-import { requireAdmin } from "@/lib/session";
 import { USE_MOCK_DATA } from "@/lib/config";
+import { invalidateCachePrefix } from "@/lib/server-cache";
+import { requireAdmin } from "@/lib/session";
 
 import { revalidatePath } from "next/cache";
 
@@ -194,7 +195,10 @@ export async function moderatePhotoAction(
           },
         },
       );
+      invalidateCachePrefix("findlove-photos:");
+      revalidatePath("/find-love/verification");
       revalidatePath("/find-love/profiles");
+      revalidatePath("/find-love/users");
       return { success: true };
     } catch (error) {
       return {

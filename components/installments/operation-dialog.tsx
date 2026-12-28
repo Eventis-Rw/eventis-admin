@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/overlay";
@@ -10,21 +11,64 @@ import type {
   Customer,
   InstallmentStore,
 } from "@/lib/installments/types";
+import { cn } from "@/lib/utils";
 import { Field, type Run } from "./forms";
 
 export type Operation = {
   kind: "pay" | "refund" | "revise" | "cancel" | "due_date" | "fee" | "notify";
   id?: string;
 };
-const titles = {
+
+const titles: Record<Operation["kind"], string> = {
   pay: "Record payment",
   refund: "Record refund",
   revise: "Revise agreement",
   cancel: "Cancel agreement",
-  due_date: "Adjust due date",
+  due_date: "Reschedule due date",
   fee: "Apply late fee",
-  notify: "Simulate reminder",
+  notify: "Log payment reminder",
 };
+
+function ChannelToggle({
+  checked,
+  disabled,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex items-center gap-2.5 text-left text-xs font-medium text-foreground disabled:opacity-50"
+    >
+      <span
+        className={cn(
+          "relative inline-flex h-4 w-8 shrink-0 items-center rounded-full border transition-colors",
+          checked ? "border-primary bg-primary" : "border-border bg-surface",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-3 w-3 rounded-full transition-transform",
+            checked
+              ? "translate-x-[15px] bg-primary-foreground"
+              : "translate-x-[2px] bg-muted-foreground/70",
+          )}
+        />
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
 export function OperationDialog({
   operation,
   store,
@@ -53,6 +97,8 @@ export function OperationDialog({
       ? (operation.id ?? available[0]?.id ?? "")
       : (operation.id ?? ""),
   );
+  const [submitting, setSubmitting] = useState(false);
+
   const row = store.schedules.find((s) => s.id === scheduleId);
   const payment =
     operation.kind === "refund"
@@ -68,15 +114,23 @@ export function OperationDialog({
   );
   const customer = customers.find((c) => c.id === agreement?.customer_id);
   const currency = agreement?.currency ?? "RWF";
+
   const [feeType, setFeeType] = useState("fixed");
   const [notificationType, setNotificationType] = useState("reminder");
-  const [sms, setSms] = useState(!!customer?.phone);
+  const [sms, setSms] = useState(Boolean(customer?.phone));
   const [email, setEmail] = useState(false);
+
   const reason = (
     <Field label="Reason">
-      <Input name="reason" required maxLength={1000} />
+      <Input
+        name="reason"
+        required
+        maxLength={1000}
+        placeholder="Brief note for audit history"
+      />
     </Field>
   );
+
   return (
     <Dialog
       open
@@ -90,6 +144,7 @@ export function OperationDialog({
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (submitting) return;
           const data = new FormData(e.currentTarget);
           const val = (key: string) => String(data.get(key) ?? "");
           let cmd: Command;
@@ -158,41 +213,46 @@ export function OperationDialog({
               };
               break;
           }
-          if (
-            await run(
-              cmd,
-              operation.kind === "notify"
-                ? "Reminder simulated and logged. No message was sent."
-                : `${titles[operation.kind]} saved.`,
-            )
-          )
-            onClose();
+          setSubmitting(true);
+          try {
+            if (
+              await run(
+                cmd,
+                operation.kind === "notify"
+                  ? "Reminder logged."
+                  : `${titles[operation.kind]} saved.`,
+              )
+            ) {
+              onClose();
+            }
+          } finally {
+            setSubmitting(false);
+          }
         }}
       >
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/25 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive"
+          >
             {error}
           </p>
-        )}
-        {agreement && (
-          <p className="break-all text-xs text-muted-foreground">
-            Agreement: {agreement.id}
-          </p>
-        )}
-        {operation.kind === "pay" && (
+        ) : null}
+
+        {operation.kind === "pay" ? (
           <>
-            <Field label="Agreement / installment">
+            <Field label="Installment">
               <Select
                 value={scheduleId}
                 required
                 onChange={(e) => setScheduleId(e.target.value)}
               >
-                {!available.length && (
+                {!available.length ? (
                   <option value="">No unpaid installments</option>
-                )}
+                ) : null}
                 {available.map((s) => {
                   const a = store.agreements.find(
-                    (a) => a.id === s.agreement_id,
+                    (ag) => ag.id === s.agreement_id,
                   )!;
                   return (
                     <option key={s.id} value={s.id}>
@@ -204,53 +264,61 @@ export function OperationDialog({
                 })}
               </Select>
             </Field>
-            {row && (
-              <p className="text-sm">
-                Balance: {money(balance(store, row), currency)}.{" "}
-                {agreement?.terms.partial_payment
-                  ? "Partial payments allowed."
-                  : "Full installment required."}{" "}
-                {agreement?.terms.early_payment
-                  ? "Early payments allowed."
-                  : "No early payments."}
-              </p>
-            )}
-            <Field label={`Payment amount (${currency})`}>
+
+            {row ? (
+              <div className="flex items-center justify-between rounded-lg border border-border bg-surface/40 px-3.5 py-2.5 text-xs">
+                <span className="text-muted-foreground">Remaining balance</span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {money(balance(store, row), currency)}
+                </span>
+              </div>
+            ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={`Amount (${currency})`}>
+                <Input
+                  key={scheduleId}
+                  name="amount"
+                  required
+                  type="number"
+                  min="0.001"
+                  max={row ? balance(store, row) : 0}
+                  step="any"
+                  defaultValue={row ? balance(store, row) : ""}
+                />
+              </Field>
+              <Field label="Payment method">
+                <Select name="payment_method">
+                  <option>MTN Mobile Money</option>
+                  <option>Airtel Money</option>
+                  <option>Bank transfer</option>
+                  <option>Cash</option>
+                  <option>Card</option>
+                </Select>
+              </Field>
+            </div>
+
+            <Field label="Transaction reference">
               <Input
-                key={scheduleId}
-                name="amount"
+                name="transaction_reference"
                 required
-                type="number"
-                min="0.001"
-                max={row ? balance(store, row) : 0}
-                step="any"
-                defaultValue={row ? balance(store, row) : ""}
+                maxLength={160}
+                placeholder="Receipt or transfer reference"
               />
             </Field>
-            <Field label="Payment method">
-              <Select name="payment_method">
-                <option>MTN Mobile Money</option>
-                <option>Airtel Money</option>
-                <option>Bank transfer</option>
-                <option>Cash</option>
-                <option>Card</option>
-              </Select>
-            </Field>
-            <Field label="Transaction reference">
-              <Input name="transaction_reference" required maxLength={160} />
-            </Field>
-            <p className="text-xs text-muted-foreground">
-              Records a demo receipt; no payment provider is charged.
-            </p>
           </>
-        )}
-        {operation.kind === "refund" && payment && (
+        ) : null}
+
+        {operation.kind === "refund" && payment ? (
           <>
-            <p className="text-sm">
-              Reference: {payment.transaction_reference}
-              <br />
-              Refundable: {money(payment.amount - payment.refunded, currency)}
-            </p>
+            <div className="flex items-center justify-between rounded-lg border border-border bg-surface/40 px-3.5 py-2.5 text-xs">
+              <span className="font-mono text-muted-foreground">
+                {payment.transaction_reference}
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                Refundable {money(payment.amount - payment.refunded, currency)}
+              </span>
+            </div>
             <Field label={`Refund amount (${currency})`}>
               <Input
                 name="amount"
@@ -263,50 +331,50 @@ export function OperationDialog({
               />
             </Field>
             {reason}
-            <p className="text-xs text-muted-foreground">
-              Reopens the unpaid balance. No funds are transferred.
-            </p>
           </>
-        )}
-        {operation.kind === "revise" && (
+        ) : null}
+
+        {operation.kind === "revise" ? (
           <>
-            <Field label="New start date">
-              <Input
-                name="new_start_date"
-                type="date"
-                required
-                min="2000-01-01"
-                max="2100-12-31"
-                defaultValue={today}
-              />
-            </Field>
-            <Field label="New installment count">
-              <Input
-                name="new_installment_count"
-                type="number"
-                required
-                min="1"
-                max="120"
-                defaultValue={agreement?.terms.installment_count}
-              />
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="New start date">
+                <Input
+                  name="new_start_date"
+                  type="date"
+                  required
+                  min="2000-01-01"
+                  max="2100-12-31"
+                  defaultValue={today}
+                />
+              </Field>
+              <Field label="Installment count">
+                <Input
+                  name="new_installment_count"
+                  type="number"
+                  required
+                  min="1"
+                  max="120"
+                  defaultValue={agreement?.terms.installment_count}
+                />
+              </Field>
+            </div>
             {reason}
             <p className="text-xs text-muted-foreground">
-              Only the outstanding balance, including fees, is rescheduled.
-              Payment history is preserved and interest is not charged again.
+              Reschedules only the remaining balance; past receipts are preserved.
             </p>
           </>
-        )}
-        {operation.kind === "cancel" && (
+        ) : null}
+
+        {operation.kind === "cancel" ? (
           <>
             {reason}
-            <p className="text-sm text-destructive">
-              Stops collection and reminders. Existing receipts remain in
-              history; refunds must be recorded separately.
+            <p className="text-xs text-destructive">
+              Stops future collection and reminders. Past receipts remain in history.
             </p>
           </>
-        )}
-        {operation.kind === "due_date" && (
+        ) : null}
+
+        {operation.kind === "due_date" ? (
           <>
             <Field label="New due date">
               <Input
@@ -320,48 +388,51 @@ export function OperationDialog({
             </Field>
             {reason}
           </>
-        )}
-        {operation.kind === "fee" && (
+        ) : null}
+
+        {operation.kind === "fee" ? (
           <>
-            <p className="text-sm">
-              Grace period: {agreement?.terms.grace_period_days} days. Balance:{" "}
-              {row && money(balance(store, row), currency)}
-            </p>
-            <Field label="Fee type">
-              <Select
-                value={feeType}
-                onChange={(e) => setFeeType(e.target.value)}
+            <div className="flex items-center justify-between rounded-lg border border-border bg-surface/40 px-3.5 py-2.5 text-xs">
+              <span className="text-muted-foreground">
+                Grace period · {agreement?.terms.grace_period_days}d
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                Balance {row ? money(balance(store, row), currency) : "—"}
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Fee type">
+                <Select
+                  value={feeType}
+                  onChange={(e) => setFeeType(e.target.value)}
+                >
+                  <option value="fixed">Fixed amount</option>
+                  <option value="percentage">Percentage of balance</option>
+                </Select>
+              </Field>
+              <Field
+                label={
+                  feeType === "fixed"
+                    ? `Fee amount (${currency})`
+                    : "Fee percentage (%)"
+                }
               >
-                <option value="fixed">Fixed amount</option>
-                <option value="percentage">
-                  Percentage of outstanding balance
-                </option>
-              </Select>
-            </Field>
-            <Field
-              label={
-                feeType === "fixed"
-                  ? `Fee amount (${currency})`
-                  : "Fee percentage (%)"
-              }
-            >
-              <Input
-                name="fee_amount"
-                type="number"
-                required
-                min="0.001"
-                step="any"
-                max={feeType === "percentage" ? 100 : 1e9}
-                defaultValue={agreement?.terms.late_fee || ""}
-              />
-            </Field>
+                <Input
+                  name="fee_amount"
+                  type="number"
+                  required
+                  min="0.001"
+                  step="any"
+                  max={feeType === "percentage" ? 100 : 1e9}
+                  defaultValue={agreement?.terms.late_fee || ""}
+                />
+              </Field>
+            </div>
             {reason}
-            <p className="text-xs text-muted-foreground">
-              One fee per schedule, after the grace period expires.
-            </p>
           </>
-        )}
-        {operation.kind === "notify" && (
+        ) : null}
+
+        {operation.kind === "notify" ? (
           <>
             <Field label="Reminder type">
               <Select
@@ -375,55 +446,53 @@ export function OperationDialog({
                     !row || scheduleStatus(store, row, today) !== "overdue"
                   }
                 >
-                  Overdue notification
+                  Overdue notice
                 </option>
               </Select>
             </Field>
-            <fieldset className="space-y-3">
-              <legend className="mb-2 text-sm font-medium">Channels</legend>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={sms}
-                  disabled={!customer?.phone}
-                  onChange={(e) => setSms(e.target.checked)}
-                />
-                SMS {customer?.phone || "(no phone number)"}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={email}
-                  disabled={!customer?.email}
-                  onChange={(e) => setEmail(e.target.checked)}
-                />
-                Email {customer?.email || "(no email address)"}
-              </label>
-            </fieldset>
-            <p className="rounded-xl bg-muted p-3 text-sm">
+            <div className="space-y-2.5 rounded-lg border border-border bg-surface/35 p-3.5">
+              <ChannelToggle
+                checked={sms}
+                disabled={!customer?.phone}
+                onChange={setSms}
+                label={`SMS · ${customer?.phone || "No phone on file"}`}
+              />
+              <ChannelToggle
+                checked={email}
+                disabled={!customer?.email}
+                onChange={setEmail}
+                label={`Email · ${customer?.email || "No email on file"}`}
+              />
+            </div>
+            <p className="rounded-lg border border-border/70 bg-surface/30 px-3.5 py-2.5 text-xs text-muted-foreground">
               {customer?.name}, your installment of{" "}
-              {row && money(balance(store, row), currency)}{" "}
-              {notificationType === "overdue" ? "was due" : "is due"} on{" "}
+              {row ? money(balance(store, row), currency) : "—"} is due on{" "}
               {row?.due_date}.
             </p>
-            <p className="text-xs text-muted-foreground">
-              This frontend demo logs the reminder without sending SMS or email.
-            </p>
           </>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Close
+        ) : null}
+
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            Cancel
           </Button>
           <Button
             type="submit"
+            size="sm"
+            loading={submitting}
             variant={operation.kind === "cancel" ? "destructive" : "primary"}
             disabled={
               (operation.kind === "pay" && !available.length) ||
               (operation.kind === "notify" && !sms && !email)
             }
           >
-            {operation.kind === "notify" ? "Simulate reminder" : "Confirm"}
+            {operation.kind === "notify" ? "Log reminder" : "Confirm"}
           </Button>
         </div>
       </form>

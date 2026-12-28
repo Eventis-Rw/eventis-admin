@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 
 const CHANGE_EVENT = "eventis-organiser-plans-change";
 const TEXTAREA_CLASS =
-  "min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";
+  "w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const INTERVAL_LABEL: Record<PlanInterval, string> = {
   post: "Per post",
@@ -246,12 +246,12 @@ function CatalogWorkspace({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-        <div>
+        <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Plans &amp; pricing
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Organiser subscription rates and pay-per-post pricing in {draft.currency}.
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {activeCount} of {draft.plans.length} active · {draft.currency}
           </p>
         </div>
 
@@ -346,17 +346,8 @@ function CatalogWorkspace({
         ) : null}
 
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-border bg-surface/35 px-5 py-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Organiser Plans
-            </h2>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {activeCount} of {draft.plans.length} active
-            </span>
-          </div>
-
           {matchingPlans.length === 0 ? (
-            <p className="px-5 py-8 text-center text-xs text-muted-foreground">
+            <p className="px-5 py-10 text-center text-sm text-muted-foreground">
               No plans match your filter.
             </p>
           ) : (
@@ -391,17 +382,17 @@ function CatalogWorkspace({
                               {plan.name}
                             </span>
                             {plan.recommended ? (
-                              <span className="text-[11px] font-semibold text-primary">
+                              <span className="text-xs font-semibold text-primary">
                                 Recommended
                               </span>
                             ) : plan.badge ? (
-                              <span className="text-[11px] font-medium text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 · {plan.badge}
                               </span>
                             ) : null}
                           </div>
                           {plan.description ? (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
                               {plan.description}
                             </p>
                           ) : null}
@@ -409,10 +400,10 @@ function CatalogWorkspace({
                       </Td>
 
                       <Td className="whitespace-nowrap">
-                        <span className="block text-xs font-medium text-foreground">
+                        <span className="block text-sm font-medium text-foreground">
                           {INTERVAL_LABEL[plan.interval]}
                         </span>
-                        <span className="block text-[11px] text-muted-foreground">
+                        <span className="block text-xs text-muted-foreground">
                           {plan.features.length}{" "}
                           {plan.features.length === 1 ? "benefit" : "benefits"}
                         </span>
@@ -425,11 +416,11 @@ function CatalogWorkspace({
                               {formatPlanMoney(singlePrice.total)}
                             </span>
                             {singleBreakdown && singleBreakdown.vatAmount > 0 ? (
-                              <span className="block text-[11px] tabular-nums text-muted-foreground">
-                                {formatPlanMoney(singleBreakdown.total)} total
+                              <span className="block text-xs tabular-nums text-muted-foreground">
+                                {formatPlanMoney(singleBreakdown.total)} incl. VAT
                               </span>
                             ) : singlePrice.quantity > 1 ? (
-                              <span className="block text-[11px] text-muted-foreground">
+                              <span className="block text-xs text-muted-foreground">
                                 {planQuantity(plan, singlePrice.quantity)}
                               </span>
                             ) : null}
@@ -437,11 +428,11 @@ function CatalogWorkspace({
                         ) : (
                           <div className="space-y-0.5">
                             {plan.prices.map((tier) => (
-                              <div key={tier.quantity} className="text-xs tabular-nums">
+                              <div key={tier.quantity} className="text-sm tabular-nums">
                                 <span className="font-semibold text-foreground">
                                   {formatPlanMoney(tier.total)}
                                 </span>
-                                <span className="text-muted-foreground">
+                                <span className="text-xs text-muted-foreground">
                                   {" "}
                                   / {planQuantity(plan, tier.quantity)}
                                 </span>
@@ -451,7 +442,7 @@ function CatalogWorkspace({
                         )}
                       </Td>
 
-                      <Td className="whitespace-nowrap text-right text-xs tabular-nums">
+                      <Td className="whitespace-nowrap text-right text-sm tabular-nums">
                         {vatRate > 0 ? (
                           <span className="font-medium text-foreground">{vatRate}%</span>
                         ) : (
@@ -460,7 +451,7 @@ function CatalogWorkspace({
                       </Td>
 
                       <Td className="whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                           <Switch
                             checked={plan.active}
                             onChange={(active) => updatePlan({ ...plan, active })}
@@ -468,21 +459,25 @@ function CatalogWorkspace({
                               plan.active ? `Pause ${plan.name}` : `Activate ${plan.name}`
                             }
                           />
-                          <span className="text-xs text-muted-foreground">
+                          <span
+                            className={cn(
+                              "text-xs font-semibold",
+                              plan.active ? "text-success" : "text-muted-foreground",
+                            )}
+                          >
                             {plan.active ? "Active" : "Paused"}
                           </span>
                         </div>
                       </Td>
 
                       <Td className="whitespace-nowrap text-right">
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={() => setEditing(structuredClone(plan))}
-                          aria-label={`Edit ${plan.name}`}
-                          className="inline-flex items-center rounded-lg border border-border bg-surface/65 px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/45 hover:text-primary"
                         >
                           Edit
-                        </button>
+                        </Button>
                       </Td>
                     </tr>
                   );
@@ -567,11 +562,21 @@ function PlanEditorModal({
     <Dialog
       open
       onClose={onClose}
-      size="lg"
+      size="2xl"
       title={isNew ? "Add plan" : `Edit ${plan.name}`}
-      description="Changes are staged in your draft until you click Save changes."
+      footer={
+        <>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="plan-editor-form" size="sm">
+            {isNew ? "Add plan" : "Save plan"}
+          </Button>
+        </>
+      }
     >
       <form
+        id="plan-editor-form"
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -595,209 +600,203 @@ function PlanEditorModal({
         }}
       >
         {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/25 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive"
-          >
+          <p role="alert" className="text-xs font-medium text-destructive">
             {error}
           </p>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Plan name">
-            <Input
-              value={draft.name}
-              required
-              maxLength={120}
-              placeholder="e.g. Monthly"
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </Field>
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+          {/* Left: Details & Benefits */}
+          <div className="space-y-4">
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <Field label="Plan name">
+                <Input
+                  autoFocus
+                  value={draft.name}
+                  required
+                  maxLength={120}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </Field>
 
-          <Field label="Billing period">
-            <Select
-              value={draft.interval}
-              onChange={(e) =>
-                setDraft({ ...draft, interval: e.target.value as PlanInterval })
-              }
-            >
-              <option value="post">Per post / bundle</option>
-              <option value="month">Monthly</option>
-              <option value="quarter">Quarterly (3 months)</option>
-              <option value="year">Yearly</option>
-            </Select>
-          </Field>
-        </div>
+              <Field label="Billing period">
+                <Select
+                  value={draft.interval}
+                  onChange={(e) =>
+                    setDraft({ ...draft, interval: e.target.value as PlanInterval })
+                  }
+                >
+                  <option value="post">Per post / bundle</option>
+                  <option value="month">Monthly</option>
+                  <option value="quarter">Quarterly</option>
+                  <option value="year">Yearly</option>
+                </Select>
+              </Field>
+            </div>
 
-        <Field label="Description">
-          <textarea
-            className={TEXTAREA_CLASS}
-            value={draft.description}
-            maxLength={1000}
-            placeholder="Short summary shown to organisers"
-            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-          />
-        </Field>
+            <Field label="Description">
+              <textarea
+                rows={2}
+                className={TEXTAREA_CLASS}
+                value={draft.description}
+                maxLength={1000}
+                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+              />
+            </Field>
 
-        {/* Pricing & VAT Section */}
-        <div className="space-y-3 rounded-xl border border-border bg-surface/40 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-foreground">
-              {draft.interval === "post" ? "Post packs & pricing" : "Duration & pricing"}
-            </p>
-            {draft.prices.length < 10 ? (
-              <button
-                type="button"
-                onClick={addTier}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-              >
-                <Plus className="h-3 w-3" aria-hidden /> Add option
-              </button>
-            ) : null}
+            <Field label="Included benefits (one per line)">
+              <textarea
+                rows={3}
+                className={TEXTAREA_CLASS}
+                maxLength={4000}
+                value={features}
+                onChange={(e) => setFeatures(e.target.value)}
+              />
+            </Field>
+
+            <Field label="Badge (optional)">
+              <Input
+                value={draft.badge}
+                maxLength={80}
+                onChange={(e) => setDraft({ ...draft, badge: e.target.value })}
+              />
+            </Field>
           </div>
 
-          <div className="space-y-2">
-            {draft.prices.map((tier, idx) => (
-              <div key={idx} className="grid grid-cols-12 items-end gap-2">
-                <div className="col-span-5">
-                  <Field
-                    label={
-                      draft.interval === "post"
-                        ? "Posts included"
-                        : `Duration (${draft.interval}s)`
-                    }
+          {/* Right: Pricing, VAT & Status */}
+          <div className="flex flex-col justify-between space-y-5 border-t border-border/70 pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  {draft.interval === "post" ? "Post packs" : "Pricing"}
+                </span>
+                {draft.prices.length < 10 ? (
+                  <button
+                    type="button"
+                    onClick={addTier}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                   >
-                    <Input
-                      required
-                      type="number"
-                      min="1"
-                      max="100"
-                      step="1"
-                      value={tier.quantity}
-                      onChange={(e) =>
-                        updateTier(idx, { quantity: Number(e.target.value) })
-                      }
-                    />
-                  </Field>
-                </div>
-                <div className={draft.prices.length > 1 ? "col-span-6" : "col-span-7"}>
-                  <Field label="Base price (RWF)">
-                    <Input
-                      required
-                      type="number"
-                      min="1"
-                      max="1000000000"
-                      step="1"
-                      value={tier.total}
-                      onChange={(e) => updateTier(idx, { total: Number(e.target.value) })}
-                    />
-                  </Field>
-                </div>
-                {draft.prices.length > 1 ? (
-                  <div className="col-span-1 flex justify-end pb-1">
-                    <button
-                      type="button"
-                      onClick={() => removeTier(idx)}
-                      aria-label="Remove price option"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  </div>
+                    <Plus className="h-3 w-3" aria-hidden /> Add tier
+                  </button>
                 ) : null}
               </div>
-            ))}
-          </div>
 
-          {/* Per-Plan VAT Control */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
-            <Switch
-              checked={vatEnabled}
-              onChange={setVatEnabled}
-              label="Add VAT at checkout"
-            />
-            {vatEnabled ? (
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="plan-vat-rate"
-                  className="text-xs text-muted-foreground"
-                >
-                  VAT rate
-                </label>
-                <div className="relative w-24">
-                  <Input
-                    id="plan-vat-rate"
-                    type="number"
-                    min="0"
-                    max="50"
-                    step="0.5"
-                    value={vatRate}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (Number.isFinite(val)) {
-                        setVatRate(Math.max(0, Math.min(50, val)));
-                      }
-                    }}
-                    className="pr-7 text-right tabular-nums"
-                  />
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                    %
-                  </span>
-                </div>
+              <div className="space-y-2.5">
+                {draft.prices.map((tier, idx) => (
+                  <div key={idx} className="grid grid-cols-12 items-end gap-2.5">
+                    <div className="col-span-5">
+                      <Field
+                        label={
+                          draft.interval === "post"
+                            ? "Posts"
+                            : `Duration (${draft.interval}s)`
+                        }
+                      >
+                        <Input
+                          required
+                          type="number"
+                          min="1"
+                          max="100"
+                          step="1"
+                          value={tier.quantity}
+                          onChange={(e) =>
+                            updateTier(idx, { quantity: Number(e.target.value) })
+                          }
+                        />
+                      </Field>
+                    </div>
+                    <div className={draft.prices.length > 1 ? "col-span-6" : "col-span-7"}>
+                      <Field label="Base price (RWF)">
+                        <Input
+                          required
+                          type="number"
+                          min="1"
+                          max="1000000000"
+                          step="1"
+                          value={tier.total}
+                          onChange={(e) =>
+                            updateTier(idx, { total: Number(e.target.value) })
+                          }
+                        />
+                      </Field>
+                    </div>
+                    {draft.prices.length > 1 ? (
+                      <div className="col-span-1 flex justify-end pb-1">
+                        <button
+                          type="button"
+                          onClick={() => removeTier(idx)}
+                          aria-label="Remove price tier"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
               </div>
-            ) : null}
+
+              <p className="text-xs text-muted-foreground">
+                {planEntitlement(draft, draft.prices[0]?.quantity || 1)}
+              </p>
+
+              {/* VAT */}
+              <div className="space-y-3 border-t border-border/70 pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Switch
+                    checked={vatEnabled}
+                    onChange={setVatEnabled}
+                    label="Add VAT at checkout"
+                  />
+                  {vatEnabled ? (
+                    <div className="relative w-24">
+                      <Input
+                        id="plan-vat-rate"
+                        type="number"
+                        min="0"
+                        max="50"
+                        step="0.5"
+                        aria-label="VAT rate percentage"
+                        value={vatRate}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (Number.isFinite(val)) {
+                            setVatRate(Math.max(0, Math.min(50, val)));
+                          }
+                        }}
+                        className="pr-7 text-right tabular-nums"
+                      />
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                        %
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {firstTierTotal > 0 && previewBreakdown.vatAmount > 0 ? (
+                  <p className="text-xs font-medium tabular-nums text-foreground">
+                    {formatPlanMoney(previewBreakdown.subtotal)} +{" "}
+                    {previewBreakdown.vatRatePercent}% VAT ={" "}
+                    {formatPlanMoney(previewBreakdown.total)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Visibility */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-4">
+              <Switch
+                checked={draft.active}
+                onChange={(active) => setDraft({ ...draft, active })}
+                label="Active"
+              />
+              <Switch
+                checked={draft.recommended}
+                onChange={(recommended) => setDraft({ ...draft, recommended })}
+                label="Recommended"
+              />
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
-            <span>{planEntitlement(draft, draft.prices[0]?.quantity || 1)}</span>
-            {firstTierTotal > 0 && previewBreakdown.vatAmount > 0 ? (
-              <span className="font-medium tabular-nums text-foreground">
-                {formatPlanMoney(previewBreakdown.subtotal)} + {previewBreakdown.vatRatePercent}%
-                VAT = {formatPlanMoney(previewBreakdown.total)}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <Field label="Included benefits (one per line)">
-          <textarea
-            className={TEXTAREA_CLASS}
-            maxLength={4000}
-            value={features}
-            onChange={(e) => setFeatures(e.target.value)}
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Label (optional)">
-            <Input
-              value={draft.badge}
-              maxLength={80}
-              placeholder="e.g. Popular, Best Value"
-              onChange={(e) => setDraft({ ...draft, badge: e.target.value })}
-            />
-          </Field>
-          <div className="flex flex-col justify-end gap-2.5 pb-1">
-            <Switch
-              checked={draft.recommended}
-              onChange={(recommended) => setDraft({ ...draft, recommended })}
-              label="Mark as recommended"
-            />
-            <Switch
-              checked={draft.active}
-              onChange={(active) => setDraft({ ...draft, active })}
-              label="Active for organisers"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" size="sm">
-            Apply to draft
-          </Button>
         </div>
       </form>
     </Dialog>

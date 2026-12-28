@@ -144,6 +144,9 @@ export interface AuditEntry {
   actorName: string;
   action: string;
   target: string;
+  subjectType?: string;
+  subjectId?: string | null;
+  changes?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -221,6 +224,8 @@ export interface ChatReport {
   type: ChatReportType;
   targetLabel: string;
   targetId: string | null;
+  conversationId?: string | null;
+  messageId?: string | null;
   reporterId: string;
   reporterLabel: string;
   category: string | null;
@@ -232,4 +237,142 @@ export interface ChatReport {
   reviewedBy: string | null;
   reviewedAt: string | null;
   createdAt: string;
+}
+
+export interface AdminEvidenceParticipant {
+  userId: string;
+  name: string;
+  username: string | null;
+  email: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  accountType: string;
+  userStatus: string;
+  role: ChatParticipantRole;
+  participantStatus: ChatParticipantStatus;
+  joinedAt: string;
+}
+
+export interface AdminEvidenceAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  createdAt: string;
+}
+
+export interface AdminEvidenceMessage {
+  id: string;
+  type: string;
+  content: string | null;
+  sender: {
+    id: string;
+    name: string;
+    username: string | null;
+    email: string | null;
+    phone: string | null;
+    avatarUrl: string | null;
+  };
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  forwardedFromId: string | null;
+  replyTo: {
+    id: string;
+    senderId: string;
+    type: string;
+    content: string | null;
+    deletedAt: string | null;
+  } | null;
+  attachments: AdminEvidenceAttachment[];
+  poll: {
+    id: string;
+    question: string;
+    totalVotes: number;
+    options: { id: string; text: string; votes: number }[];
+  } | null;
+  list: {
+    id: string;
+    title: string;
+    currency: string;
+    targetAmount: number | null;
+    totalEntries: number;
+    paidEntries: number;
+    totalCollected: number;
+  } | null;
+  deliveredCount: number;
+  readCount: number;
+  reportCount: number;
+}
+
+export interface AdminEvidenceCall {
+  id: string;
+  type: "VOICE" | "VIDEO" | string;
+  status: string;
+  caller: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+  };
+  startedAt: string;
+  answeredAt: string | null;
+  endedAt: string | null;
+  durationSeconds: number | null;
+}
+
+export interface AdminEvidenceReport {
+  id: string;
+  messageId: string | null;
+  category: string | null;
+  reason: string;
+  details: string;
+  status: ChatReportStatus | string;
+  reporterId: string;
+  reporterName: string;
+  createdAt: string;
+}
+
+export interface AdminChatEvidence {
+  generatedAt: string;
+  caseReference: string;
+  reason: string;
+  auditedBy: {
+    id: string;
+    name: string;
+    email: string | null;
+  };
+  conversation: {
+    id: string;
+    service: string;
+    type: ChatConversationType;
+    title: string | null;
+    description: string | null;
+    category: string | null;
+    status: ChatConversationStatus;
+    isPublic: boolean;
+    createdAt: string;
+    updatedAt: string;
+  };
+  summary: {
+    totalMessages: number;
+    returnedMessages: number;
+    truncated: boolean;
+    deletedMessages: number;
+    attachments: number;
+    voiceNotes: number;
+    calls: number;
+    reports: number;
+  };
+  participants: AdminEvidenceParticipant[];
+  messages: AdminEvidenceMessage[];
+  calls: AdminEvidenceCall[];
+  reports: AdminEvidenceReport[];
+  integrity: {
+    algorithm: string;
+    sha256: string;
+  };
 }

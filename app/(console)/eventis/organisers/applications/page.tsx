@@ -5,10 +5,12 @@ import {
   type OrganiserApplicationRow,
   type PosterKind,
 } from "@/components/eventis/organiser-applications-view";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { ErrorState } from "@/components/ui/states";
 import { apiFetch, toResult } from "@/lib/api";
 import { USE_MOCK_DATA } from "@/lib/config";
 import { loadConsoleAccess } from "@/lib/eventis/console-access";
+import { loadOrganiserQueueCounts } from "@/lib/eventis/organiser-counts";
 import { indexOrganisationsByOwner, resolveOrganiserKind } from "@/lib/eventis/organiser-kind";
 import {
   loadEnrichedUsers,
@@ -34,7 +36,7 @@ export default async function ApplicationsPage({
   const initialType: PosterKind | "ALL" =
     typeParam === "BUSINESS" || typeParam === "INDIVIDUAL" ? typeParam : "ALL";
 
-  const [result, users, organisations, verificationsRes] = await Promise.all([
+  const [result, users, organisations, verificationsRes, queueCounts] = await Promise.all([
     toResult(async () => {
       const items: OrganiserApplicationRow[] = [];
       let total = 0;
@@ -62,6 +64,9 @@ export default async function ApplicationsPage({
           ),
         )
       : Promise.resolve(null),
+    USE_MOCK_DATA
+      ? Promise.resolve({ pendingApplications: 0, pendingRenewals: 0 })
+      : loadOrganiserQueueCounts(token),
   ]);
 
   if (!result.ok) return <ErrorState message={result.error} />;
@@ -111,5 +116,27 @@ export default async function ApplicationsPage({
       };
     });
 
-  return <OrganiserApplicationsView items={hydratedItems} initialType={initialType} />;
+  return (
+    <div className="space-y-6">
+      <SectionTabs
+        ariaLabel="Organisers sections"
+        tabs={[
+          { label: "Organisers", href: "/eventis/organisers" },
+          {
+            label: "Applications",
+            href: "/eventis/organisers/applications",
+            count: queueCounts.pendingApplications,
+            highlight: true,
+          },
+          {
+            label: "Renewals",
+            href: "/eventis/organisers/renewals",
+            count: queueCounts.pendingRenewals,
+            highlight: true,
+          },
+        ]}
+      />
+      <OrganiserApplicationsView items={hydratedItems} initialType={initialType} />
+    </div>
+  );
 }

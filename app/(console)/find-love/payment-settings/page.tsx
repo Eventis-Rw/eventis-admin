@@ -1,64 +1,74 @@
 import type { Metadata } from "next";
 
-import { PaymentModeCard } from "@/components/payment-settings/payment-mode-card";
-import { PaypackStatusCard } from "@/components/payment-settings/paypack-status-card";
+import { PaymentSettingsWorkspace } from "@/components/eventis/payment-settings-workspace";
 import { ErrorState } from "@/components/ui/states";
 import { USE_MOCK_DATA } from "@/lib/config";
-import { loadPaymentModes, loadPaypackSubscriptionsStatus } from "@/lib/payment-settings/data";
-import { requirePermission } from "@/lib/session";
+import { loadConsoleAccess } from "@/lib/eventis/console-access";
+import { loadManualPaymentMethods } from "@/lib/manual-payments/data";
+import {
+  loadPaymentModes,
+  loadPaypackSubscriptionsStatus,
+} from "@/lib/payment-settings/data";
+import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Payment Settings",
-  description: "Choose Manual or Automatic payments for Find Love membership.",
+  title: "Payment Settings — Find Love",
+  description:
+    "Configure checkout mode, Mobile Money receiving accounts, and Paypack integration for Find Love memberships.",
 };
 
 export default async function FindLovePaymentSettingsPage() {
-  const { token } = await requirePermission("payments:subscriptions:manage");
+  const { token } = await requireAdmin();
+  const access = await loadConsoleAccess(token);
+  const unrestricted = !access || access.unrestricted;
+  const canManageMode =
+    unrestricted ||
+    Boolean(access?.permissions.includes("payments:subscriptions:manage"));
+  const canManageMethods =
+    unrestricted || Boolean(access?.permissions.includes("catalog:manage"));
 
   if (USE_MOCK_DATA) {
     return (
-      <div className="space-y-6">
-        <Header />
-        <p className="text-sm text-muted-foreground">
-          Payment settings are driven by the live API and are available in API mode.
-        </p>
-      </div>
+      <PaymentSettingsWorkspace
+        platform="findlove"
+        modeSetting={null}
+        paypackStatus={null}
+        methods={[]}
+        canManageMode={canManageMode}
+        canManageMethods={canManageMethods}
+      />
     );
   }
 
-  const [modes, status] = await Promise.all([
-    loadPaymentModes(token),
-    loadPaypackSubscriptionsStatus(token),
+  const [modesRes, paypackRes, methodsRes] = await Promise.all([
+    canManageMode ? loadPaymentModes(token) : Promise.resolve(null),
+    canManageMode ? loadPaypackSubscriptionsStatus(token) : Promise.resolve(null),
+    canManageMethods
+      ? loadManualPaymentMethods(token, "findlove")
+      : Promise.resolve(null),
   ]);
 
-  if (!modes.ok) return <ErrorState title="Could not load payment modes" message={modes.error} />;
-  if (!status.ok) {
-    return <ErrorState title="Could not load the Paypack subscriptions status" message={status.error} />;
+  if (modesRes && !modesRes.ok && (!methodsRes || !methodsRes.ok)) {
+    return (
+      <ErrorState
+        title="Could not load payment settings"
+        message={modesRes.error}
+      />
+    );
   }
 
-  const findloveMode = modes.data.find((item) => item.platform === "findlove");
-  if (!findloveMode) {
-    return <ErrorState title="Could not load payment modes" message="No setting was returned for Find Love." />;
-  }
+  const findloveMode = modesRes?.ok
+    ? modesRes.data.find((item) => item.platform === "findlove") ?? null
+    : null;
 
   return (
-    <div className="space-y-6">
-      <Header />
-      <PaymentModeCard platform="findlove" initial={findloveMode} />
-      <PaypackStatusCard initial={status.data} />
-    </div>
-  );
-}
-
-function Header() {
-  return (
-    <div className="border-b border-border pb-4">
-      <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Payment Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Switch Find Love membership purchases between the existing manual (screenshot + approval) flow and
-        automatic Mobile Money payments via Paypack. Defaults to Manual; switching to Automatic requires the
-        subscriptions Paypack application to be configured below.
-      </p>
-    </div>
+    <PaymentSettingsWorkspace
+      platform="findlove"
+      modeSetting={findloveMode}
+      paypackStatus={paypackRes?.ok ? paypackRes.data : null}
+      methods={methodsRes?.ok ? methodsRes.data : []}
+      canManageMode={canManageMode}
+      canManageMethods={canManageMethods}
+    />
   );
 }

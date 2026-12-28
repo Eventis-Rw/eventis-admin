@@ -1,11 +1,5 @@
-import type { Metadata } from "next";
-import { MembershipPage } from "@/components/find-love/membership/page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "FindLove Administration",
-  description: "Demo membership plans, payments and member access controls.",
-};
-
-export default function Page() {
-  return <MembershipPage view="rules" />;
+export default function FindLoveConnectionsRedirectPage() {
+  redirect("/find-love/settings");
 }
