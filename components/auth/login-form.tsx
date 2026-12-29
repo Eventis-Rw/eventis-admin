@@ -5,6 +5,9 @@ import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 import { loginAction, type LoginState } from "@/app/login/actions";
 
+const UNDERLINE_INPUT =
+  "w-full border-0 border-b border-white/20 bg-transparent pb-2.5 pt-1 text-[15px] text-white placeholder:text-white/30 transition-colors focus:border-[#F5B82E] focus:outline-none disabled:opacity-50 [&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#10121A] [&:-webkit-autofill]:[-webkit-text-fill-color:#ffffff]";
+
 export function LoginForm({
   next,
   notice,
@@ -20,25 +23,25 @@ export function LoginForm({
   const message = state.error ?? notice;
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    <form action={action} className="space-y-7" noValidate>
       {next ? <input type="hidden" name="next" value={next} /> : null}
 
       {message ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3.5 py-2.5 text-xs font-medium text-rose-200 backdrop-blur-md"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/12 px-3.5 py-2.5 text-[13px] font-medium text-rose-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>{message}</span>
         </div>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <label
           htmlFor="email"
-          className="block text-xs font-medium tracking-wide text-white/60"
+          className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65"
         >
-          Email address
+          E-mail
         </label>
         <input
           id="email"
@@ -47,19 +50,19 @@ export function LoginForm({
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="Enter your email address"
+          placeholder="admin@eventis.rw"
           defaultValue={state.email}
           maxLength={255}
           disabled={pending}
           required
-          className="h-11 w-full rounded-xl border border-white/[0.12] bg-white/[0.08] px-4 text-sm text-white backdrop-blur-md transition duration-150 placeholder:text-white/35 focus-visible:border-[#F5B82E]/70 focus-visible:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B82E]/25 disabled:opacity-50"
+          className={UNDERLINE_INPUT}
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <label
           htmlFor="password"
-          className="block text-xs font-medium tracking-wide text-white/60"
+          className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65"
         >
           Password
         </label>
@@ -73,14 +76,14 @@ export function LoginForm({
             maxLength={256}
             disabled={pending}
             required
-            className="h-11 w-full rounded-xl border border-white/[0.12] bg-white/[0.08] px-4 pr-11 text-sm text-white backdrop-blur-md transition duration-150 placeholder:text-white/35 focus-visible:border-[#F5B82E]/70 focus-visible:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B82E]/25 disabled:opacity-50"
+            className={`${UNDERLINE_INPUT} pr-9`}
           />
           <button
             type="button"
             tabIndex={-1}
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3.5 text-white/50 transition hover:text-[#F5B82E]"
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center pb-2 pl-2 text-white/45 transition-colors hover:text-[#F5B82E]"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden />
@@ -95,12 +98,12 @@ export function LoginForm({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-10 min-w-[132px] cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.10] px-8 text-sm font-medium text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-200 hover:border-[#F5B82E]/50 hover:bg-[#F5B82E]/15 hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 min-w-[144px] cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-8 text-xs font-bold uppercase tracking-[0.14em] text-[#0B0C10] shadow-[0_12px_28px_rgba(0,0,0,0.35)] transition duration-200 hover:bg-[#F5B82E] hover:text-[#0B0C10] active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55"
         >
           {pending ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : null}
-          {pending ? "Logging in…" : "Login"}
+          <span>{pending ? "Signing in…" : "Sign in"}</span>
         </button>
       </div>
     </form>
