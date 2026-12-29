@@ -47,6 +47,7 @@ const eventisAccess: Record<string, ConsolePermission[]> = {
   "/eventis/organisers/applications": ["organisers:verify", "subscriptions:activate"],
   "/eventis/organisers/renewals": ["subscriptions:activate", "organisers:verify"],
   "/eventis/moderation": ["reports:manage"],
+  "/eventis/contact-inbox": ["reports:manage"],
   "/eventis/audit": ["audit:read"],
   "/eventis/chat": ["chat:view", "chat:groups:view", "chat:direct:view", "chat:reports:view"],
   "/eventis/live": ["live:rooms:manage", "live:host-requests:manage", "settings:manage"],
@@ -88,6 +89,7 @@ export function ConsoleShell({
   pendingLiveHostRequests,
   pendingOrganiserApplications,
   pendingOrganiserRenewals,
+  openContactMessages,
   children,
 }: {
   user: TopbarUser;
@@ -97,6 +99,7 @@ export function ConsoleShell({
   pendingLiveHostRequests?: number;
   pendingOrganiserApplications?: number;
   pendingOrganiserRenewals?: number;
+  openContactMessages?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -122,8 +125,17 @@ export function ConsoleShell({
       "/eventis/organisers": organiserPending > 0 ? organiserPending : undefined,
       "/eventis/organisers/applications": pendingOrganiserApplications,
       "/eventis/organisers/renewals": pendingOrganiserRenewals,
+      "/eventis/contact-inbox":
+        openContactMessages && openContactMessages > 0
+          ? openContactMessages
+          : undefined,
     };
-  }, [pendingLiveHostRequests, pendingOrganiserApplications, pendingOrganiserRenewals]);
+  }, [
+    pendingLiveHostRequests,
+    pendingOrganiserApplications,
+    pendingOrganiserRenewals,
+    openContactMessages,
+  ]);
 
   const commandItems = useMemo<CommandItem[]>(() => {
     const entries: CommandItem[] = [];
