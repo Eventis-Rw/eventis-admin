@@ -22,7 +22,7 @@ export default async function LoginPage({
   if (session && isAdmin(session.user)) redirect("/eventis");
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#090A0E] px-4 py-10 sm:px-8">
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#000000] px-4 py-10 sm:px-8">
       {/* Bold architectural diagonal split backdrop */}
       <div
         aria-hidden
@@ -33,7 +33,7 @@ export default async function LoginPage({
           style={{
             clipPath: "polygon(4% 0%, 100% 0%, 100% 96%)",
             background:
-              "linear-gradient(135deg, #F0B429 0%, #D99B16 58%, #BC810E 100%)",
+              "linear-gradient(135deg, #0A84FF 0%, #0066D6 58%, #004499 100%)",
           }}
         />
       </div>
@@ -63,7 +63,7 @@ export default async function LoginPage({
         </div>
 
         {/* Front / Right overlapping admin sign-in card */}
-        <div className="relative z-20 mx-3 -mt-8 flex flex-col justify-center rounded-[22px] border border-white/[0.08] bg-[#10121A] px-7 py-10 shadow-[0_40px_100px_rgba(0,0,0,0.68)] sm:mx-6 sm:px-10 sm:py-12 lg:absolute lg:right-0 lg:top-[58px] lg:mx-0 lg:mt-0 lg:min-h-[436px] lg:w-[436px] lg:px-12 lg:py-14">
+        <div className="relative z-20 mx-3 -mt-8 flex flex-col justify-center rounded-[22px] border border-white/[0.1] bg-[#1C1C1E] px-7 py-10 shadow-[0_40px_100px_rgba(0,0,0,0.68)] sm:mx-6 sm:px-10 sm:py-12 lg:absolute lg:right-0 lg:top-[58px] lg:mx-0 lg:mt-0 lg:min-h-[436px] lg:w-[436px] lg:px-12 lg:py-14">
           <LoginForm next={next} notice={error ? NOTICES[error] : undefined} />
         </div>
       </section>
