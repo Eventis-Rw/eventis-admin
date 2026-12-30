@@ -6,7 +6,7 @@ import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { loginAction, type LoginState } from "@/app/login/actions";
 
 const UNDERLINE_INPUT =
-  "w-full border-0 border-b border-white/20 bg-transparent pb-2.5 pt-1 text-[15px] text-white placeholder:text-white/30 transition-colors focus:border-[#F5B82E] focus:outline-none disabled:opacity-50 [&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#10121A] [&:-webkit-autofill]:[-webkit-text-fill-color:#ffffff]";
+  "w-full border-0 border-b border-white/20 bg-transparent pb-2.5 pt-1 text-[15px] text-white placeholder:text-white/30 transition-colors focus:border-[#0A84FF] focus:outline-none disabled:opacity-50 [&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#1C1C1E] [&:-webkit-autofill]:[-webkit-text-fill-color:#ffffff]";
 
 export function LoginForm({
   next,
@@ -83,7 +83,7 @@ export function LoginForm({
             tabIndex={-1}
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 flex cursor-pointer items-center pb-2 pl-2 text-white/45 transition-colors hover:text-[#F5B82E]"
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center pb-2 pl-2 text-white/45 transition-colors hover:text-[#0A84FF]"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden />
@@ -98,7 +98,7 @@ export function LoginForm({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-11 min-w-[144px] cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-8 text-xs font-bold uppercase tracking-[0.14em] text-[#0B0C10] shadow-[0_12px_28px_rgba(0,0,0,0.35)] transition duration-200 hover:bg-[#F5B82E] hover:text-[#0B0C10] active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55"
+          className="inline-flex h-11 min-w-[144px] cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0A84FF] px-8 text-xs font-bold uppercase tracking-[0.14em] text-white shadow-[0_12px_28px_rgba(10,132,255,0.32)] transition duration-200 hover:bg-[#2E96FF] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55"
         >
           {pending ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

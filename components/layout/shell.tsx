@@ -462,7 +462,7 @@ function PlatformToggle({
     >
       {Object.values(platforms).map((item) => {
         const selected = item.id === platform.id;
-        const dotColor = item.id === "find-love" ? "bg-[#ff1f6b]" : "bg-[#f5b82e]";
+        const dotColor = item.id === "find-love" ? "bg-[#ff1f6b]" : "bg-[#0A84FF]";
         return (
           <Link
             key={item.id}
