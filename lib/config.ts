@@ -11,9 +11,11 @@ function normalizeApiBaseUrl(raw: string): string {
 }
 
 export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.EVENTIS_API_URL ??
   process.env.API_BASE_URL ??
+  process.env.NEXT_PUBLIC_EVENTIS_API_URL ??
   process.env.NEXT_PUBLIC_API_BASE_URL ??
-  "http://localhost:4000"
+  "https://api.eventis.today"
 );
 
 export const ACCESS_COOKIE = "eventis_admin_at";
